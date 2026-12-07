@@ -5,6 +5,8 @@ All notable changes to `nvl/media` are documented here.
 
 ## [Unreleased]
 
+## [7.5.2] - 2026-12-07
+
 ### Fixed
 
 - Pinned remote downloads now open a fresh, non-reused connection per request, so a DNS rotation during a long-running command no longer fails the connected-IP check on a reused keep-alive socket.
@@ -23,6 +25,12 @@ All notable changes to `nvl/media` are documented here.
 
 - Remote URL ingestion has no public API; the `sources.remote.*` keys configure an internal resolver only.
 - The lifecycle section of the PHP API guide lists the statuses native operations assign and states that associations are deleted, not deactivated.
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- Waves 1-3 correctness, security, curl reuse, and skill fixes across 15 packages
+<!-- NVL GENERATED CHANGES END -->
 
 ## [7.5.1] - 2026-11-17
 
