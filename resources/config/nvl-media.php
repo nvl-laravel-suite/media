@@ -51,8 +51,8 @@ return [
         'disks' => [],
     ],
     'sources' => ['remote' => [
-        // URL ingestion is an explicit capability. Ordinary request, local,
-        // disk, and base64 uploads do not incur its DNS/cURL boundary.
+        // Configures only the internal URL source resolver; no public upload
+        // path downloads URLs. Keep it disabled.
         'enabled' => env('NVL_MEDIA_REMOTE_SOURCES_ENABLED', false),
     ]],
     /*

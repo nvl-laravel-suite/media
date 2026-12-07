@@ -271,7 +271,11 @@ final class MediaSourceResolver
             $connectedIp = null;
             $sink = $this->boundedResponseSink();
             $curlResolve = $this->curlResolveEntry($target['host'], $target['port'], $ip);
-            $curlOptions = [CURLOPT_RESOLVE => [$curlResolve]];
+            $curlOptions = [
+                CURLOPT_RESOLVE => [$curlResolve],
+                CURLOPT_FRESH_CONNECT => true,
+                CURLOPT_FORBID_REUSE => true,
+            ];
             if (! defined(RequestOptions::class.'::PROTOCOLS')) {
                 $curlOptions[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
             }

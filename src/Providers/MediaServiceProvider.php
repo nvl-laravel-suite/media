@@ -62,6 +62,7 @@ use Nvl\Media\Services\MediaPrivilegedAccess;
 use Nvl\Media\Services\MediaReader;
 use Nvl\Media\Services\MediaReplacementStager;
 use Nvl\Media\Services\MediaScannerPolicy;
+use Nvl\Media\Services\MediaSlotAcceptances;
 use Nvl\Media\Services\MediaSourceResolver;
 use Nvl\Media\Services\MediaTemporaryFileRegistry;
 use Nvl\Media\Services\MediaTransactionRollbackRegistry;
@@ -211,6 +212,7 @@ final class MediaServiceProvider extends ServiceProvider implements OwnershipInt
         $this->app->scoped(MediaUploadValidator::class);
         $this->app->scoped(MediaVariationDefinitionNormalizer::class);
         $this->app->scoped(MediaScannerPolicy::class);
+        $this->app->scoped(MediaSlotAcceptances::class);
 
         $this->app->bindIf(
             MediaContentScanner::class,

@@ -29,6 +29,7 @@ final readonly class MediaStagingPolicy
 {
     public function __construct(
         private MediaAuthorization $authorization,
+        private MediaSlotAcceptances $acceptances,
     ) {}
 
     /**
@@ -102,6 +103,9 @@ final readonly class MediaStagingPolicy
     /**
      * Enforce constraints that can be proven from a persisted Media record.
      *
+     * A slot with a custom file acceptor admits only Media that `MediaUploader::upload()` accepted with this same
+     * slot definition in the current scope, unless the caller already proved acceptance.
+     *
      * @throws FileUnacceptableForCollection
      * @throws MediaUploadException
      */
@@ -150,9 +154,11 @@ final readonly class MediaStagingPolicy
             );
         }
 
-        if ($slot->fileAcceptor !== null && ! $customAcceptorSatisfied) {
+        if ($slot->fileAcceptor !== null
+            && ! $customAcceptorSatisfied
+            && ! $this->acceptances->accepted($slot, $media)) {
             throw new FileUnacceptableForCollection(
-                "Existing Media cannot satisfy the custom file validator for slot [{$slot->name}]; upload directly into the slot instead.",
+                "Media [{$media->id}] has not passed the custom file validator for slot [{$slot->name}]; upload it with MediaUploader::upload() using this slot definition, then attach it with the same definition.",
             );
         }
     }

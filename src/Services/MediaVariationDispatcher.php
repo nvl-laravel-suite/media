@@ -83,9 +83,51 @@ final class MediaVariationDispatcher
             return;
         }
 
-        /** @var array<string, ConversionDefinition> $definitions */
-        $definitions = $this->collectConfiguredDefinitions($media);
+        $this->dispatchDefinitions($media, $this->currentStateDefinitions($media, $this->collectConfiguredDefinitions($media)));
+    }
 
+    /**
+     * Resolve the definitions regeneration reproduces for a media record's current state.
+     *
+     * Precedence matches upload and replacement: global presets and the `optimized` output conversion, then the
+     * slot and model conversions of each association, then the definitions persisted with the upload. Without
+     * labels every enabled global preset is included; with labels only those labels are kept, and a named global
+     * preset is included even when disabled in configuration. Media the configured image driver cannot decode,
+     * and disabled slot, model or upload definitions, yield nothing.
+     *
+     * @param  list<string>|null  $labels
+     * @return array<string, ConversionDefinition>
+     */
+    public function regenerationDefinitions(Media $media, ?array $labels = null): array
+    {
+        if (! $media->type->supportsConversions() || ! MediaImageConfiguration::driverDecodes($media->extension)) {
+            return [];
+        }
+
+        $definitions = $this->currentStateDefinitions($media, $this->configuredVariationService->configuredDefinitionsFor(
+            media: $media,
+            presetNames: $labels,
+            enabledOnly: $labels === null,
+        ));
+
+        if ($labels !== null) {
+            $definitions = array_intersect_key($definitions, array_flip($labels));
+        }
+
+        return array_filter(
+            $definitions,
+            static fn (ConversionDefinition $definition): bool => $definition->enabled,
+        );
+    }
+
+    /**
+     * Layer each association's slot and model conversions, then the persisted upload definitions, over the given ones.
+     *
+     * @param  array<string, ConversionDefinition>  $definitions
+     * @return array<string, ConversionDefinition>
+     */
+    private function currentStateDefinitions(Media $media, array $definitions): array
+    {
         $media->loadMissing('associations.associable');
 
         foreach ($media->associations as $association) {
@@ -105,9 +147,7 @@ final class MediaVariationDispatcher
             }
         }
 
-        $definitions = array_replace($definitions, $this->collectUploadDefinitions($media));
-
-        $this->dispatchDefinitions($media, $definitions);
+        return array_replace($definitions, $this->collectUploadDefinitions($media));
     }
 
     /**

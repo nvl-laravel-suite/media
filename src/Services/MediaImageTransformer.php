@@ -30,6 +30,9 @@ use Throwable;
  */
 class MediaImageTransformer
 {
+    /** Encoding quality for a definition that sets none; variation records report the same value. */
+    public const int DEFAULT_QUALITY = 85;
+
     /** Retain the stateless package diagnostic logger. */
     public function __construct(private PackageLogger $packageLogger) {}
 
@@ -331,7 +334,7 @@ class MediaImageTransformer
             $image->format($definition->outputFormat);
         }
 
-        $quality = $definition->targetQuality ?? 85;
+        $quality = $definition->targetQuality ?? self::DEFAULT_QUALITY;
         $image->quality($quality);
     }
 

@@ -272,6 +272,8 @@ it('uses the pinned curl transport and bounds its response sink before buffering
         {
             $this->created = true;
             expect($options['curl'][CURLOPT_RESOLVE])->toBe(['93.184.216.34:443:93.184.216.34'])
+                ->and($options['curl'][CURLOPT_FRESH_CONNECT])->toBeTrue()
+                ->and($options['curl'][CURLOPT_FORBID_REUSE])->toBeTrue()
                 ->and($options['proxy'])->toBe('')
                 ->and($options['allow_redirects'])->toBeFalse()
                 ->and($options['verify'])->toBeTrue();

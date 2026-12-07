@@ -91,6 +91,21 @@ describe('GenerateImageVariationAction', function () {
         expect($variation)->toBeInstanceOf(MediaImageVariation::class);
         Storage::disk('public')->assertExists($variation?->getPath() ?? '');
     });
+    it('records the quality the encoder applies when a definition sets none', function () {
+        $media = createVariationMedia(['disk' => 'public', 'folder' => 'uploads', 'hash' => 'default-quality.jpg']);
+        Storage::disk('public')->put('uploads/default-quality.jpg', 'original');
+        $mock_processor = Mockery::mock(MediaImageTransformer::class);
+        $mock_processor->shouldReceive('process')->once()->andReturnUsing(function ($source, $output) {
+            file_put_contents($output, 'processed');
+
+            return ['width' => 150, 'height' => 150, 'size' => 9];
+        });
+        app()->instance(MediaImageTransformer::class, $mock_processor);
+
+        $variation = app(MediaVariations::class)->generate(SystemActor::Background, $media, (new ConversionDefinition('thumb'))->width(150));
+
+        expect($variation?->quality)->toBe(MediaImageTransformer::DEFAULT_QUALITY);
+    });
     it('atomically updates an existing variation without a delete/create gap', function () {
         $media = createVariationMedia(['disk' => 'public', 'folder' => 'uploads', 'hash' => 'regen.jpg']);
         Storage::disk('public')->put('uploads/regen.jpg', 'original');

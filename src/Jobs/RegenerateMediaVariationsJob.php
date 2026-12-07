@@ -14,9 +14,8 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Models\Media;
-use Nvl\Media\Services\MediaConfiguredVariationService;
 use Nvl\Media\Services\MediaModelRegistry;
-use Nvl\Media\Support\MediaImageConfiguration;
+use Nvl\Media\Services\MediaVariationDispatcher;
 use Nvl\Media\Support\MediaQueueConfiguration;
 use Nvl\Media\Support\MediaQueueEnvelope;
 use Nvl\Support\Facades\PackageLog;
@@ -28,7 +27,7 @@ use Throwable;
  * Batch-regenerates image variations for media records matching the given filter criteria.
  *
  * Each run handles one chunk of matching media, dispatching individual GenerateImageVariationJob
- * instances for each requested preset, then continues from its last id in a new job.
+ * instances for each requested variation label, then continues from its last id in a new job.
  * Supports filtering by type, disk, date range, and specific preset names.
  */
 final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQueue
@@ -58,7 +57,7 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
      * @param  string|null  $disk  Filter by storage disk
      * @param  string|null  $createdAfter  Only process media created after this date (Y-m-d)
      * @param  string|null  $createdBefore  Only process media created before this date (Y-m-d)
-     * @param  list<string>|null  $presetNames  Specific preset labels to regenerate (null = all enabled)
+     * @param  list<string>|null  $presetNames  Variation labels to regenerate (null = every definition the media resolves)
      * @param  int  $chunkSize  Number of records one job run processes before continuing in a new job
      * @param  string|null  $afterId  Continuation cursor: only process media after this id
      */
@@ -81,27 +80,13 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
 
     /**
      * Execute the batch regeneration job.
+     *
+     * Each media record regenerates the definitions upload and replacement would produce for it, resolved by
+     * `MediaVariationDispatcher::regenerationDefinitions()` and limited to the requested labels.
      */
-    public function handle(MediaConfiguredVariationService $configuredVariationService): void
+    public function handle(MediaVariationDispatcher $variationDispatcher): void
     {
         if ($this->batch()?->cancelled()) {
-            return;
-        }
-
-        $presets = $configuredVariationService->presetConfigs(
-            names: $this->presetNames,
-            enabledOnly: $this->presetNames === null,
-        );
-
-        if (empty($presets)) {
-            PackageLog::log('media', 'info', 'nvl.media.variation_regeneration.skipped', [
-                'type' => $this->type?->value,
-                'disk' => $this->disk,
-                'created_after' => $this->createdAfter,
-                'created_before' => $this->createdBefore,
-                'preset_names' => $this->presetNames,
-            ], 'normal');
-
             return;
         }
 
@@ -111,19 +96,21 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
             $query->where('id', '>', $this->afterId);
         }
 
-        $mediaChunk = $query->limit($this->chunkSize)->get();
+        $mediaChunk = $query->limit($this->chunkSize)->with('associations.associable')->get();
         $processed = 0;
 
         foreach ($mediaChunk as $media) {
-            if (! $media->type->supportsConversions() || ! MediaImageConfiguration::driverDecodes($media->extension)) {
+            $definitions = $variationDispatcher->regenerationDefinitions($media, $this->presetNames);
+
+            if ($definitions === []) {
                 continue;
             }
 
-            foreach ($presets as $name => $preset) {
+            foreach ($definitions as $definition) {
                 GenerateImageVariationJob::dispatch(
                     $media->id,
-                    (string) $name,
-                    $preset,
+                    $definition->name,
+                    $definition,
                     $media->revision,
                     $this->ownershipEnvelope,
                 )->afterCommit();

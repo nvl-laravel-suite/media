@@ -8,12 +8,11 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
-use Nvl\Media\Conversions\ConversionDefinition;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Jobs\RegenerateMediaVariationsJob;
 use Nvl\Media\Models\Media;
-use Nvl\Media\Services\MediaConfiguredVariationService;
 use Nvl\Media\Services\MediaModelRegistry;
+use Nvl\Media\Services\MediaVariationDispatcher;
 use Nvl\Media\Services\MediaVariations;
 use Nvl\Media\Support\MediaQueueEnvelope;
 use Nvl\Support\Enums\SystemActor;
@@ -22,8 +21,9 @@ use Throwable;
 /**
  * Artisan command for batch-regenerating image variations across media records.
  *
- * Supports filtering by type, disk, preset, and date range. Can run synchronously
- * for small batches or dispatch to the queue for large catalogs.
+ * Supports filtering by type, disk, variation label, and date range. Both paths resolve each record's
+ * definitions as upload and replacement do. Can run synchronously for small batches or dispatch to the
+ * queue for large catalogs.
  */
 class RegenerateVariationsCommand extends Command
 {
@@ -31,7 +31,7 @@ class RegenerateVariationsCommand extends Command
     protected $signature = 'nvl:media:regenerate
         {--type=image : Media type filter (image, video, etc.)}
         {--disk= : Storage disk filter}
-        {--preset=* : Specific preset names to regenerate (default: all enabled)}
+        {--preset=* : Variation labels to regenerate (default: every definition each media resolves)}
         {--after= : Only process media created after this date (Y-m-d)}
         {--before= : Only process media created before this date (Y-m-d)}
         {--dry-run : Show what would be processed without acting}
@@ -43,7 +43,7 @@ class RegenerateVariationsCommand extends Command
 
     public function __construct(
         private readonly MediaVariations $generateVariationAction,
-        private readonly MediaConfiguredVariationService $configuredVariationService,
+        private readonly MediaVariationDispatcher $variationDispatcher,
     ) {
         parent::__construct();
     }
@@ -101,22 +101,17 @@ class RegenerateVariationsCommand extends Command
     /**
      * Process regeneration synchronously for small batches.
      *
+     * Each media record regenerates the same definitions the queued path dispatches for it.
+     *
      * @param  MediaType|null  $type  Media type filter
      * @param  string|null  $disk  Disk filter
-     * @param  list<string>  $presetNames  Preset filters
+     * @param  list<string>  $presetNames  Variation label filters (empty = every definition the media resolves)
      * @param  string|null  $after  Created-after filter
      * @param  string|null  $before  Created-before filter
      */
     private function processSync(?MediaType $type, ?string $disk, array $presetNames, ?string $after, ?string $before): int
     {
-        $presets = $this->resolvePresetConfigs($presetNames);
-
-        if (empty($presets)) {
-            $this->error('No valid presets found.');
-
-            return self::FAILURE;
-        }
-
+        $labels = $presetNames === [] ? null : $presetNames;
         $query = $this->buildQuery($type, $disk, $after, $before);
         $processed = 0;
         $errors = 0;
@@ -124,24 +119,24 @@ class RegenerateVariationsCommand extends Command
         $bar = $this->output->createProgressBar($query->count());
         $bar->start();
 
-        $query->chunkById(100, function ($chunk) use ($presets, &$processed, &$errors, $bar): void {
+        $query->with('associations.associable')->chunkById(100, function ($chunk) use ($labels, &$processed, &$errors, $bar): void {
             foreach ($chunk as $media) {
                 /** @var Media $media */
-                if (! $media->type->supportsConversions()) {
+                $definitions = $this->variationDispatcher->regenerationDefinitions($media, $labels);
+
+                if ($definitions === []) {
                     $bar->advance();
 
                     continue;
                 }
 
-                foreach ($presets as $name => $config) {
-                    $definition = ConversionDefinition::fromPreset((string) $name, $config);
-
+                foreach ($definitions as $definition) {
                     try {
                         $this->generateVariationAction->generate(SystemActor::Background, $media, $definition);
                     } catch (Throwable $e) {
                         $errors++;
                         $this->newLine();
-                        $this->warn("  Failed [{$name}] for media [{$media->id}]: {$e->getMessage()}");
+                        $this->warn("  Failed [{$definition->name}] for media [{$media->id}]: {$e->getMessage()}");
                     }
                 }
 
@@ -152,6 +147,13 @@ class RegenerateVariationsCommand extends Command
 
         $bar->finish();
         $this->newLine(2);
+
+        if ($processed === 0) {
+            $this->error('No valid presets found for the matching media.');
+
+            return self::FAILURE;
+        }
+
         $this->info("Processed {$processed} media records. Errors: {$errors}.");
 
         return $errors > 0 ? self::FAILURE : self::SUCCESS;
@@ -220,20 +222,6 @@ class RegenerateVariationsCommand extends Command
         }
 
         return array_values(array_filter($presets, static fn (mixed $v): bool => is_string($v) && $v !== ''));
-    }
-
-    /**
-     * Resolve preset configurations from config, optionally filtered by names.
-     *
-     * @param  list<string>  $names  Preset names to include (empty = all enabled)
-     * @return array<string, array<string, mixed>>
-     */
-    private function resolvePresetConfigs(array $names): array
-    {
-        return $this->configuredVariationService->presetConfigs(
-            names: ! empty($names) ? $names : null,
-            enabledOnly: empty($names),
-        );
     }
 
     /**

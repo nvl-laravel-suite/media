@@ -50,6 +50,10 @@ final class MediaImageConfiguration
     /**
      * Resolve the normalized full-size output conversion for a source format.
      *
+     * Skipped formats never get one. A source already in the target format still gets the conversion while it
+     * carries a size bound (`max_size`, `width` or `height`), so an oversized upload in that format is bounded too;
+     * without a bound it would only re-encode the source into its own format and is skipped.
+     *
      * @return array<string, mixed>|null
      */
     public static function outputConversion(string $sourceExtension): ?array
@@ -64,9 +68,10 @@ final class MediaImageConfiguration
         $skipFormats = self::stringList($configured['skip_formats'] ?? ['svg', 'gif']);
         $normalized = self::normalizePreset($configured);
         $target = $normalized['format'] ?? null;
+        $bounded = isset($normalized['max_size']) || isset($normalized['width']) || isset($normalized['height']);
 
         if (in_array($source, $skipFormats, true)
-            || (is_string($target) && self::equivalentExtensions($source, $target))) {
+            || (! $bounded && is_string($target) && self::equivalentExtensions($source, $target))) {
             return null;
         }
 

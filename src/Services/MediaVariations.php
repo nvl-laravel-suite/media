@@ -116,7 +116,7 @@ final class MediaVariations
                     }
 
                     $this->temporaryFiles->track($temporaryOutput);
-                    $quality = $definition->targetQuality ?? 80;
+                    $quality = $definition->targetQuality ?? MediaImageTransformer::DEFAULT_QUALITY;
                     $existing = MediaImageVariation::query()
                         ->where('media_id', $currentMedia->id)
                         ->where('label', $definition->name)

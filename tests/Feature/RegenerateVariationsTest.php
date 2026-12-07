@@ -2,14 +2,22 @@
 
 declare(strict_types=1);
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Storage;
 use Nvl\Media\Conversions\ConversionDefinition;
 use Nvl\Media\Enums\MediaLifecycleStatus;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Jobs\GenerateImageVariationJob;
 use Nvl\Media\Jobs\RegenerateMediaVariationsJob;
 use Nvl\Media\Models\Media;
+use Nvl\Media\Models\MediaAssociation;
+use Nvl\Media\Models\MediaImageVariation;
+use Nvl\Media\Services\MediaVariationDefinitionNormalizer;
+use Nvl\Media\Tests\Stubs\DeclaredAvatarMediaModel;
 
 describe('RegenerateMediaVariationsJob', function () {
+    beforeEach(function () {
+        config(['nvl-media.output_conversion.enabled' => false]);
+    });
     it('dispatches GenerateImageVariationJob for each enabled preset', function () {
         Bus::fake([GenerateImageVariationJob::class]);
         config(['nvl-media.image_variation_presets' => ['thumb' => ['width' => 150, 'height' => 150, 'quality' => 80, 'format' => 'webp', 'enabled' => true], 'large' => ['width' => 1280, 'height' => 1280, 'quality' => 85, 'format' => 'webp', 'enabled' => true], 'disabled' => ['width' => 50, 'height' => 50, 'quality' => 50, 'format' => 'webp', 'enabled' => false]]]);
@@ -106,6 +114,62 @@ describe('RegenerateMediaVariationsJob', function () {
         $job = new RegenerateMediaVariationsJob;
         app()->call([$job, 'handle']);
         Bus::assertNotDispatched(GenerateImageVariationJob::class);
+    });
+});
+describe('regeneration definitions', function () {
+    beforeEach(function () {
+        config([
+            'nvl-media.image_driver' => 'gd',
+            'nvl-media.image_variation_presets' => ['thumb' => ['width' => 150, 'height' => 150, 'format' => 'webp', 'enabled' => true]],
+            'nvl-media.output_conversion' => ['enabled' => true, 'format' => 'webp', 'max_size' => 40, 'fit' => 'max', 'skip_formats' => ['svg', 'gif']],
+        ]);
+    });
+    it('queues the output conversion, owner conversions and persisted upload definitions with upload precedence', function () {
+        Bus::fake([GenerateImageVariationJob::class]);
+        $owner = DeclaredAvatarMediaModel::query()->create(['name' => 'Declared avatar']);
+        $media = Media::create(['filename' => 'avatar.jpg', 'hash' => 'regen-avatar-'.uniqid().'.jpg', 'extension' => 'jpg', 'mime_type' => 'image/jpeg', 'size' => 1024, 'disk' => 'public', 'folder' => 'test', 'is_public' => true, 'type' => MediaType::IMAGE, 'digest' => md5(uniqid()), 'variation_definitions' => app(MediaVariationDefinitionNormalizer::class)->normalize(['poster' => ['width' => 64]])]);
+        MediaAssociation::query()->create(['media_id' => $media->id, 'associable_type' => $owner->getMorphClass(), 'associable_id' => (string) $owner->getKey(), 'collection' => 'avatar', 'order' => 0, 'metadata' => ['slot' => 'avatar']]);
+
+        app()->call([new RegenerateMediaVariationsJob, 'handle']);
+
+        $definitions = Bus::dispatched(GenerateImageVariationJob::class)->mapWithKeys(static fn (GenerateImageVariationJob $job): array => [$job->presetName => $job->definition])->all();
+        expect(array_keys($definitions))->toEqualCanonicalizing(['thumb', 'optimized', 'poster'])
+            ->and($definitions['thumb']->targetWidth)->toBe(100)
+            ->and($definitions['optimized']->fitWidth)->toBe(40)
+            ->and($definitions['poster']->targetWidth)->toBe(64);
+    });
+    it('regenerates a named output conversion or upload definition that is not a global preset', function () {
+        Bus::fake([GenerateImageVariationJob::class]);
+        $media = Media::create(['filename' => 'photo.jpg', 'hash' => 'regen-named-'.uniqid().'.jpg', 'extension' => 'jpg', 'mime_type' => 'image/jpeg', 'size' => 1024, 'disk' => 'public', 'folder' => 'test', 'is_public' => true, 'type' => MediaType::IMAGE, 'digest' => md5(uniqid()), 'variation_definitions' => app(MediaVariationDefinitionNormalizer::class)->normalize(['thumb' => ['width' => 32]])]);
+
+        app()->call([new RegenerateMediaVariationsJob(presetNames: ['optimized', 'thumb']), 'handle']);
+
+        $definitions = Bus::dispatched(GenerateImageVariationJob::class)->mapWithKeys(static fn (GenerateImageVariationJob $job): array => [$job->presetName => $job->definition])->all();
+        expect(array_keys($definitions))->toEqualCanonicalizing(['optimized', 'thumb'])
+            ->and($definitions['thumb']->targetWidth)->toBe(32)
+            ->and(Bus::dispatched(GenerateImageVariationJob::class)->pluck('mediaId')->unique()->all())->toBe([$media->id]);
+    });
+    it('regenerates inline from the same definitions and skips sources the driver cannot decode', function () {
+        if (! extension_loaded('gd')) {
+            $this->markTestSkipped('The GD extension is required to generate regeneration fixtures.');
+        }
+        Storage::fake('public');
+        $photo = Media::create(['filename' => 'photo.jpg', 'hash' => 'regen-sync-'.uniqid().'.jpg', 'extension' => 'jpg', 'mime_type' => 'image/jpeg', 'size' => 1024, 'disk' => 'public', 'folder' => 'test', 'is_public' => true, 'type' => MediaType::IMAGE, 'digest' => md5(uniqid()), 'variation_definitions' => app(MediaVariationDefinitionNormalizer::class)->normalize(['thumb' => ['width' => 32]])]);
+        $image = imagecreatetruecolor(120, 80);
+        ob_start();
+        imagejpeg($image);
+        Storage::disk('public')->put($photo->buildPath(), (string) ob_get_clean());
+        imagedestroy($image);
+        Media::create(['filename' => 'logo.svg', 'hash' => 'regen-sync-'.uniqid().'.svg', 'extension' => 'svg', 'mime_type' => 'image/svg+xml', 'size' => 64, 'disk' => 'public', 'folder' => 'test', 'is_public' => true, 'type' => MediaType::IMAGE, 'digest' => md5(uniqid())]);
+
+        $this->artisan('nvl:media:regenerate', ['--preset' => ['thumb', 'optimized'], '--sync' => true, '--force' => true, '--no-interaction' => true])
+            ->expectsOutput('Processed 1 media records. Errors: 0.')
+            ->assertExitCode(0);
+
+        $variations = MediaImageVariation::query()->where('media_id', $photo->id)->get()->keyBy('label');
+        expect($variations->keys()->all())->toEqualCanonicalizing(['thumb', 'optimized'])
+            ->and($variations['thumb']->width)->toBe(32)
+            ->and($variations['optimized']->width)->toBe(40);
     });
 });
 describe('ConversionDefinition enabled flag', function () {

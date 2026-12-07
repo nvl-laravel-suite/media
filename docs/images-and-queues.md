@@ -24,7 +24,7 @@ use Nvl\Media\Enums\ImageFormat;
 ],
 ```
 
-Quality is bounded from 0 to 100 by `ConversionDefinition`. Lossless mode uses quality 100—the portable lossless control exposed by supported Spatie Image drivers. NVL Media does not expose encoder knobs it cannot apply consistently.
+Quality is bounded from 0 to 100 by `ConversionDefinition`. A definition that still has no quality after presets inherit their format profile is encoded at 85, and its variation record reports 85. Lossless mode uses quality 100—the portable lossless control exposed by supported Spatie Image drivers. NVL Media does not expose encoder knobs it cannot apply consistently.
 
 ## Built-in presets
 
@@ -58,7 +58,7 @@ use Nvl\Media\Enums\ImagePreset;
 
 `ImageFit::Crop` produces exact dimensions. `ImageFit::Max` fits inside the square bound, preserves aspect ratio, and does not upscale. A 2400×1600 source with `max_size=1200` becomes 1200×800; a 600×400 source stays 600×400.
 
-The full-size `optimized` variation defaults to WebP, maximum 1200 pixels on either axis, and skips SVG/GIF. It is a variation; the verified source object is retained.
+The full-size `optimized` variation defaults to WebP, maximum 1200 pixels on either axis, and skips SVG/GIF. It is a variation; the verified source object is retained. A source already in the target format (a WebP upload with the default target) still gets it while the conversion has a size bound (`max_size`, `width` or `height`), so the bound holds for every format; a source within the bound is re-encoded at its own size. Without a size bound, a same-format source is skipped because the conversion would only re-encode it.
 
 ## Replacing or extending presets
 
@@ -97,7 +97,7 @@ $conversion
     ->onQueue('priority-media');
 ```
 
-Pass `variationDefinitions` to `MediaUploader::upload()` as a label-keyed map of `ConversionDefinition` instances or preset arrays. Resolution precedence is upload override, model, slot, then global. Upload definitions are normalized into a stable payload and persisted on the media row so replacement and regeneration reproduce them. Deduplicated shared assets accept identical definitions and new labels, but reject conflicts for an existing label. Set `skipAutoVariations: true` to suppress automatic variation dispatch for that upload. Consumer-owned fluent wrappers may expose their own convenience names; none are provided by the package.
+Pass `variationDefinitions` to `MediaUploader::upload()` as a label-keyed map of `ConversionDefinition` instances or preset arrays. Resolution precedence is upload override, model, slot, then global. Upload definitions are normalized into a stable payload and persisted on the media row so replacement and regeneration reproduce them: `nvl:media:regenerate` and `RegenerateMediaVariationsJob` resolve every record with the same precedence, including the `optimized` output conversion, and skip sources the configured driver cannot decode. Deduplicated shared assets accept identical definitions and new labels, but reject conflicts for an existing label. Set `skipAutoVariations: true` to suppress automatic variation dispatch for that upload. Consumer-owned fluent wrappers may expose their own convenience names; none are provided by the package.
 
 ## Queue configuration
 

@@ -27,7 +27,6 @@ use Nvl\Media\Events\MediaAttached;
 use Nvl\Media\Events\MediaDetached;
 use Nvl\Media\Events\MediaMutated;
 use Nvl\Media\Exceptions\FileUnacceptableForCollection;
-use Nvl\Media\Exceptions\MediaInUseException;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaAssociation;
@@ -188,22 +187,19 @@ it('preserves case-distinct owner collection usages on case-insensitive storage'
     app(MediaAttachments::class)->remove(ownerSlotActor(), $owner, $media->id, 'Gallery');
     expect($selected->fresh())->toBeNull()->and($preserved->fresh())->not->toBeNull()->and($media->fresh()->trashed())->toBeFalse();
 });
-it('protects reused public media until its owner collections are explicitly detached', function (): void {
+it('protects public media another owner uses and removes it from every collection of its only owner', function (): void {
     Storage::fake('public');
     config(['nvl-media.prevent_deleting_reused_public_media' => true]);
     $owner = ownerSlotOwner();
+    $other = ownerSlotOwner('Other');
     $media = ownerSlotStoredMedia('public-orphan', ['is_public' => true]);
     $gallery = attachOwnerSlotMedia($media, $owner, 'gallery');
     $document = attachOwnerSlotMedia($media, $owner, 'documents');
+    $hero = attachOwnerSlotMedia($media, $owner, 'hero');
+    $foreign = attachOwnerSlotMedia($media, $other, 'gallery');
     useOwnerSlotAuthorization(static fn (): bool => true);
     $attachments = app(MediaAttachments::class);
     $actor = ownerSlotActor();
-    expect(fn () => $attachments->remove($actor, $owner, $media->id))
-        ->toThrow(MediaInUseException::class, 'reused by 2 associations')
-        ->and($gallery->fresh())->not->toBeNull()
-        ->and($document->fresh())->not->toBeNull()
-        ->and($media->fresh()->trashed())->toBeFalse();
-    Storage::disk('public')->assertExists($media->buildPath());
 
     $attachments->remove($actor, $owner, $media->id, 'gallery');
     expect($gallery->fresh())->toBeNull()
@@ -211,8 +207,15 @@ it('protects reused public media until its owner collections are explicitly deta
         ->and($media->fresh()->trashed())->toBeFalse();
     Storage::disk('public')->assertExists($media->buildPath());
 
-    $attachments->remove($actor, $owner, $media->id, 'documents');
-    expect($media->fresh()->trashed())->toBeTrue();
+    $attachments->remove($actor, $other, $media->id);
+    expect($foreign->fresh())->toBeNull()
+        ->and($document->fresh())->not->toBeNull()
+        ->and($hero->fresh())->not->toBeNull()
+        ->and($media->fresh()->trashed())->toBeFalse();
+    Storage::disk('public')->assertExists($media->buildPath());
+
+    $attachments->remove($actor, $owner, $media->id);
+    expect(Media::withTrashed()->findOrFail($media->id)->trashed())->toBeTrue();
     Storage::disk('public')->assertMissing($media->buildPath());
 });
 it('rejects malformed removal UUIDs and mismatched owner usages before mutation', function (): void {

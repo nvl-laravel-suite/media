@@ -21,7 +21,6 @@ use Nvl\Media\Enums\MediaOwnerSlotOperationType;
 use Nvl\Media\Events\MediaAttached;
 use Nvl\Media\Events\MediaDetached;
 use Nvl\Media\Exceptions\FileUnacceptableForCollection;
-use Nvl\Media\Exceptions\MediaInUseException;
 use Nvl\Media\Exceptions\MediaNotReusableException;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
@@ -79,6 +78,9 @@ final class MediaAttachments
      *
      * After attaching, any model/collection-level conversions that don't already
      * exist as variations for this media will be generated.
+     *
+     * A size-limited slot detaches its oldest placements beyond the limit; an exclusive slot then deletes each
+     * detached Media record that has no association left, unless that record is already soft-deleted.
      *
      * @param  array<string, mixed>  $metadata  Optional pivot metadata
      * @param  bool  $dispatchVariations  Whether to trigger association-driven variation generation
@@ -148,7 +150,9 @@ final class MediaAttachments
                     $overflow = max(0, $rows->count() + 1 - $slot->slotSizeLimit);
                     foreach ($rows->take($overflow) as $old) {
                         $this->detach($actor, $old->media_id, $model, $collection);
-                        if ($slot->isExclusive() && ! MediaAssociation::query()->where('media_id', $old->media_id)->exists()) {
+                        if ($slot->isExclusive()
+                            && MediaModelRegistry::query()->whereKey($old->media_id)->exists()
+                            && ! MediaAssociation::query()->where('media_id', $old->media_id)->exists()) {
                             $this->deleteMedia->delete($actor, $old->media_id, owner: $model);
                         }
                     }
@@ -548,7 +552,6 @@ final class MediaAttachments
                         ->lockForUpdate()
                         ->findOrFail($media->id);
 
-                    // Removing every usage names each owner placement, so one asset in two collections is not "reused".
                     $placements = $collection !== null
                         ? [$collection]
                         : $this->ownerPlacements($model, $resolvedMedia)->get()
@@ -563,7 +566,11 @@ final class MediaAttachments
     }
 
     /**
-     * Remove targeted usages while retaining the public reuse guard under the held asset lock.
+     * Remove targeted usages under the held asset lock, deleting the asset only when no other usage remains.
+     *
+     * Any usage outside the targeted placements, by another owner or in another collection of this owner, keeps the
+     * asset and only detaches the targets. Targeting every placement of the asset's only owner deletes it, even when
+     * that owner holds a public asset in several collections.
      *
      * @param  Closure(Media): void|null  $beforeOrphanDelete
      */
@@ -584,16 +591,6 @@ final class MediaAttachments
             $this->detach($actor, $media, $model, $collection);
 
             return;
-        }
-
-        if ($media->is_public && (bool) config('nvl-media.prevent_deleting_reused_public_media', true)) {
-            $activeCount = MediaAssociation::query()
-                ->where('media_id', $media->id)
-                ->where('is_active', true)
-                ->count();
-            if ($activeCount > 1) {
-                throw MediaInUseException::publicAsset($media->id, $activeCount);
-            }
         }
 
         $beforeOrphanDelete?->__invoke($media);

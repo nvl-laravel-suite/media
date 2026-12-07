@@ -37,8 +37,8 @@ use Nvl\Support\Ownership\ValueObjects\OwnershipDefinition;
  * @property string $collection
  * @property string|null $locale
  * @property int $order
- * @property bool $is_active
- * @property Carbon|null $replaced_at
+ * @property bool $is_active True on every natively created row; native operations delete rows instead of deactivating them.
+ * @property Carbon|null $replaced_at Never set by native operations; retained for adopted legacy rows.
  * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

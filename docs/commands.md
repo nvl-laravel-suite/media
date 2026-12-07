@@ -153,7 +153,7 @@ Schedule::command('nvl:media:owner-slots:prune')
 
 ## `nvl:media:regenerate`
 
-Regenerates configured variations:
+Regenerates the variations each matching media record resolves, exactly as upload and replacement do: enabled global presets and the `optimized` output conversion, then the slot and model conversions of its associations, then the definitions persisted with its upload, which win. Records the configured image driver cannot decode (SVG and ICO under GD) are skipped on both paths:
 
 ```bash
 php artisan nvl:media:regenerate --dry-run
@@ -163,36 +163,38 @@ php artisan nvl:media:regenerate --preset=thumb --sync --force
 
 - `--type=image`: media type filter; images are the conversion-capable default.
 - `--disk=`: storage disk filter.
-- `--preset=*`: one or more configured labels; omitted means all enabled presets.
+- `--preset=*`: one or more variation labels, such as a global preset, `optimized`, a slot or model conversion, or an upload definition; each is resolved with the precedence above, and a named global preset is regenerated even when disabled. Omitted means every definition the record resolves.
 - `--after=Y-m-d`, `--before=Y-m-d`: inclusive created-at bounds.
 - `--dry-run`: count and report without dispatching or writing.
 - `--sync`: process inline; intended for small controlled batches.
 - `--force`: skip confirmation.
 
-Without `--sync`, one batch job is dispatched and it creates unique per-media/per-preset jobs. Monitor failed jobs and worker storage/memory. Run `doctor` first whenever encoder or queue configuration changed.
+Without `--sync`, one batch job is dispatched and it creates unique per-media/per-label jobs. With `--sync`, the command fails when no matching record resolves any of the requested labels. Monitor failed jobs and worker storage/memory. Run `doctor` first whenever encoder or queue configuration changed.
 
 ## `nvl:media:migrate-disk`
 
-Moves objects and updates media disk/folder metadata:
+Moves objects between disks and updates media disk metadata, or rewrites folder metadata only:
 
 ```bash
 php artisan nvl:media:migrate-disk --from=public --to=s3 --dry-run
 php artisan nvl:media:migrate-disk --from=public --to=s3
 php artisan nvl:media:migrate-disk --from=old --to=s3 --records-only --dry-run
-php artisan nvl:media:migrate-disk --column=folder --from=legacy --to=library --on-disk=s3 --dry-run
+php artisan nvl:media:migrate-disk --column=folder --from=legacy --to=library --on-disk=s3 --records-only --dry-run
 ```
 
 - `--from=`, `--to=`: source/destination disk or folder-prefix value.
 - `--column=disk|folder`: migration dimension.
 - `--on-disk=`: optional disk scope for folder-prefix migrations.
 - `--associable-type=*`, `--collection=*`: repeatable association filters.
-- `--records-only`: update database disk metadata without physical copy; use only after an independently verified external copy.
+- `--records-only`: update database metadata without physical copy; use only after an independently verified external copy. Required for folder migrations.
 - `--dry-run`: inspect scope without writes.
 - `--from-path=`: retained as a rejected legacy option; physical moves require a configured source disk.
 
 Destination policies must admit each selected record's current visibility. Cross-disk copies stream data and verify the copied object before changing database metadata; canonical storage, visibility, revision and variation snapshots are rechecked under locks before the metadata swap. Without a surrounding transaction, sources are deleted inside the metadata transaction and any failure restores them. Run inside a caller's transaction, the command deletes sources only after that transaction commits, and deletes destination copies it created if that transaction rolls back. `--records-only` skips byte verification/copy and requires an independently verified destination copy. Association filters select media rows, not individual associations; shared rows move globally. Back up metadata, run dry-run, reconcile the source, perform the migration, then reconcile the destination.
 
 Disk migration applies the destination disk root to originals and variations when roots differ, verifies copied bytes, and updates path metadata together with the disk. Equal roots preserve existing paths. Keep the source root configured until migration completes; `--records-only` assumes an external copy into the destination layout.
+
+Folder migration (`--column=folder --records-only`) only replaces the exact `folder` prefix on each selected row, under that row's mutation lock. It never moves, copies or verifies objects, and it does not rewrite persisted paths: an original with a stored `storage_path` (written when native Ownership is active) and every variation keep their current object keys. An original without a stored path is read from the new folder afterwards, so either its object already exists there, or the folder change is matched by a root-folder change that leaves the resulting key unchanged (for example moving a `media/` prefix from `folder` into `root_folders`). Variation objects stay at their stored keys, so keep them in place; a later regeneration writes new variation objects next to the record's current original path and removes the superseded ones.
 
 ## Safe production sequence
 

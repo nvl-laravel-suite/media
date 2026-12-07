@@ -542,7 +542,7 @@ describe('DetachMediaAction', function () {
  * DeleteMediaAction
  * ================================================================= */
 describe('DeleteMediaAction', function () {
-    it('refuses sole-owner multi-placement deletion before changing public usages', function (): void {
+    it('deletes a public asset that fills several placements of its only owner when every usage is removed', function (): void {
         Storage::fake('public');
         config(['nvl-media.prevent_deleting_reused_public_media' => true]);
         $media = createMediaRecord(['is_public' => true]);
@@ -550,15 +550,13 @@ describe('DeleteMediaAction', function () {
         $attachments = app(MediaAttachments::class);
         $attachments->attach(SystemActor::Background, $media, $owner, 'logo', dispatchVariations: false);
         $attachments->attach(SystemActor::Background, $media, $owner, 'gallery', dispatchVariations: false);
-        $associationIds = MediaAssociation::query()->where('media_id', $media->id)->pluck('id')->all();
         Storage::disk('public')->put($media->buildPath(), 'original binary');
 
-        expect(fn () => $attachments->removeFromModel(SystemActor::Background, $owner, $media))
-            ->toThrow(MediaInUseException::class)
-            ->and(Media::query()->whereKey($media->id)->exists())->toBeTrue()
-            ->and(MediaAssociation::query()->where('media_id', $media->id)->where('is_active', true)->pluck('id')->all())
-            ->toEqualCanonicalizing($associationIds);
-        Storage::disk('public')->assertExists($media->buildPath());
+        $attachments->removeFromModel(SystemActor::Background, $owner, $media);
+
+        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse()
+            ->and(Media::query()->withTrashed()->findOrFail($media->id)->trashed())->toBeTrue();
+        Storage::disk('public')->assertMissing($media->buildPath());
     });
 
     it('deletes all owner media when one public asset fills two of its collections', function (): void {
@@ -850,4 +848,40 @@ it('locks every overflowing slot asset before any row when a full slot is replac
     expect($heldAtFirstRowLock)->toBeTrue()
         ->and(Media::query()->find($previous->id))->toBeNull()
         ->and(MediaAssociation::query()->where('collection', 'gallery')->where('media_id', $next->id)->exists())->toBeTrue();
+});
+
+it('attaches into a full exclusive slot whose oldest Media was already deleted', function (): void {
+    Storage::fake('public');
+    $owner = TestMediaModel::query()->create(['name' => 'Deleted avatar owner']);
+    $slot = (new MediaSlot('avatar'))->oneToOne();
+    $deleted = createMediaRecord(['is_public' => false]);
+    $next = createMediaRecord(['is_public' => false]);
+    $attachments = app(MediaAttachments::class);
+    $attachments->attach(SystemActor::Background, $deleted, $owner, new MediaPlacement('avatar', $slot), dispatchVariations: false);
+    $deleted->delete();
+
+    $association = $attachments->attach(SystemActor::Background, $next, $owner, new MediaPlacement('avatar', $slot), dispatchVariations: false);
+
+    expect($association->media_id)->toBe($next->id)
+        ->and(MediaAssociation::query()->where('collection', 'avatar')->pluck('media_id')->all())->toBe([$next->id])
+        ->and(Media::withTrashed()->findOrFail($deleted->id)->trashed())->toBeTrue();
+});
+
+it('attaches an upload to the custom-acceptor slot that accepted it and no other Media', function (): void {
+    Storage::fake('public');
+    $owner = TestMediaModel::query()->create(['name' => 'Accepted upload owner']);
+    $acceptor = static fn (UploadedFile $file): bool => str_ends_with($file->getClientOriginalName(), '.txt');
+    $slot = (new MediaSlot('contracts'))->privateExclusive()->acceptsFile($acceptor);
+    $uploaded = app(MediaUploader::class)->upload(SystemActor::Background, file: UploadedFile::fake()->createWithContent('contract.txt', 'signed contract'), disk: 'public', model: $owner, slot: $slot, fileName: 'contract.txt', skipAutoVariations: true);
+    $existing = createMediaRecord(['is_public' => false]);
+    $attachments = app(MediaAttachments::class);
+
+    $association = $attachments->attach(SystemActor::Background, $uploaded, $owner, collection: 'contracts', dispatchVariations: false, slot: $slot);
+
+    expect($association->media_id)->toBe($uploaded->id)
+        ->and(fn () => $attachments->attach(SystemActor::Background, $existing, $owner, collection: 'contracts', dispatchVariations: false, slot: $slot))
+        ->toThrow(FileUnacceptableForCollection::class, 'custom file validator')
+        ->and(fn () => $attachments->attach(SystemActor::Background, $uploaded, $owner, collection: 'contracts', dispatchVariations: false, slot: (new MediaSlot('contracts'))->privateExclusive()->acceptsFile(static fn (UploadedFile $file): bool => true)))
+        ->toThrow(FileUnacceptableForCollection::class, 'custom file validator')
+        ->and(MediaAssociation::query()->where('collection', 'contracts')->pluck('media_id')->all())->toBe([$uploaded->id]);
 });

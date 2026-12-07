@@ -5,6 +5,25 @@ All notable changes to `nvl/media` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Pinned remote downloads now open a fresh, non-reused connection per request, so a DNS rotation during a long-running command no longer fails the connected-IP check on a reused keep-alive socket.
+- `MediaAttachments::attach()` into a size-limited exclusive slot (such as `oneToOne()`) no longer fails when the placement it pushes out belongs to an already deleted Media record; the placement is detached and the deleted record is left alone, as `replaceSlot()`, `clearSlot()` and `copySlot()` already did.
+- `MediaAttachments::remove()` and `removeFromModel()` without a collection delete a public asset that only this owner uses, even when it fills several of the owner's collections, instead of throwing `MediaInUseException`; this reverses the earlier refusal and matches `deleteAll()`. Usage by another owner still only detaches.
+- `MediaAttachments::attach(..., slot: $slot)` accepts Media that `MediaUploader::upload()` stored with the same slot definition in the same request or job when the slot has an `acceptsFile()` callback, so the documented upload-then-attach flow works for such slots. Other Media still cannot satisfy the callback.
+- `nvl:media:regenerate` and `RegenerateMediaVariationsJob` regenerate the definitions upload and replacement produce: the `optimized` output conversion, slot and model conversions of each association, and persisted upload definitions, which win over a global preset of the same label. `--preset=optimized` therefore works, `--preset=thumb` keeps an upload-specific thumb, and the inline `--sync` path skips SVG and ICO sources under GD as the queued path does. Without `--preset`, regeneration now also includes `optimized`.
+- A source already in the output conversion's format (a WebP upload with the default WebP target) gets the `optimized` variation while the conversion has a size bound, so the documented 1,200-pixel bound holds; a same-format source is skipped only when the conversion has no size bound.
+- Variation records report the quality the encoder used: a definition without a quality is encoded at, and now recorded as, 85 (it was recorded as 80).
+
+### Changed
+
+- `nvl:media:migrate-disk --column=folder` requires `--records-only`: it rewrites only the `folder` column, never moves objects or stored paths, and now does so under each record's mutation lock. Add `--records-only` to existing folder migrations after confirming the originals already exist under the new folder.
+
+### Documentation
+
+- Remote URL ingestion has no public API; the `sources.remote.*` keys configure an internal resolver only.
+- The lifecycle section of the PHP API guide lists the statuses native operations assign and states that associations are deleted, not deactivated.
+
 ## [7.5.1] - 2026-11-17
 
 ### Fixed

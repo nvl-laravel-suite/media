@@ -174,6 +174,16 @@ describe('quality', function () {
         expect($high_result['size'])->toBeGreaterThan($low_result['size']);
         @unlink($source);
     });
+    it('encodes at the shared default quality when a definition sets none', function () {
+        $source = createTestImage(400, 400, '#3366cc');
+        $implicit = outputPath('.jpg');
+        $explicit = outputPath('.jpg');
+        imageTransformer()->process($source, $implicit, (new ConversionDefinition('implicit'))->width(200));
+        imageTransformer()->process($source, $explicit, (new ConversionDefinition('explicit'))->width(200)->quality(MediaImageTransformer::DEFAULT_QUALITY));
+        expect(MediaImageTransformer::DEFAULT_QUALITY)->toBe(85)
+            ->and(hash_file('sha256', $implicit))->toBe(hash_file('sha256', $explicit));
+        @unlink($source);
+    });
 });
 /* =================================================================
  * Effects

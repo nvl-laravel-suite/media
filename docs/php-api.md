@@ -52,6 +52,8 @@ $association = app(MediaAttachments::class)->attach(
 
 Upload and association are separate operations. When the host needs them to succeed together, run both in a transaction on the actual configured Media connection; a transaction on an unrelated owner connection cannot make them atomic. Consumer-owned fluent wrappers may compose these calls, but the package does not provide `nvlMedia()->add()` or an upload builder.
 
+A slot with an `acceptsFile()` callback runs it on the submitted file inside `upload()`. Pass that same `MediaSlot` instance to `attach()` in the same request or job: `attach(..., slot: $slot)` admits only Media that this slot definition's acceptor accepted, while its bytes are unchanged. A record uploaded elsewhere, or a slot definition built again from the registration, cannot prove acceptance, so `attach()` and `replaceSlot()` reject it with `FileUnacceptableForCollection`; `copySlot()` re-ingests the source bytes through the destination slot's acceptor instead.
+
 ## `MediaUploader`
 
 Namespace: `Nvl\Media\Services\MediaUploader`.
@@ -79,6 +81,10 @@ Namespace: `Nvl\Media\Services\MediaAttachments`.
 - `copySlot(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Illuminate\Database\Eloquent\Model&Nvl\Media\Contracts\HasNvlMedia $owner, string $slot, string $sourceMediaId, ?string $idempotencyKey = …): Nvl\Media\Models\Media`
 
 `lockForAttachment()` runs its callback holding the owner-collection lock and then the sorted asset locks, the order `attach()` and deletion use. Pass the size-limited slot you attach into, so the assets an overflow may detach or delete are locked too. Take it before locking your own rows, as comment attachments do.
+
+Attaching into a size-limited slot detaches its oldest placements beyond the limit. In an exclusive slot each detached asset that has no association left is deleted; one that was already soft-deleted is only detached.
+
+`remove()` and `removeFromModel()` remove one owner's usages of an asset: those in the named collection, or every collection of that owner when none is named. The asset is deleted when no other usage remains, whether by another owner or in another collection of the same owner; otherwise only the targeted usages are detached. `deleteAll()`, `clearCollection()` and `clearCollectionExcept()` apply the same rule to each asset. `MediaLibrary::delete()` without `force` still refuses a public asset with more than one association while `nvl-media.prevent_deleting_reused_public_media` is enabled.
 
 ## `MediaLibrary`
 
@@ -437,6 +443,19 @@ The native model supplies persistence hooks, extension points and in-memory read
 - `scopeOrderByTranslated(Illuminate\Database\Eloquent\Builder $query, string $field, string $direction = …, ?string $locale = …): Illuminate\Database\Eloquent\Builder`
 - `hasTranslation(?string $locale = …): bool`
 - `getAvailableLocales(): array`
+
+## Lifecycle status
+
+`Media::$status` holds a `MediaLifecycleStatus`. Native operations assign these values:
+
+- `available`: every successful upload, replacement, slot copy and catalog import, and a clean `MediaScan::finalize()`.
+- `processing_variations`: while `MediaVariations::generate()` writes a variation, then `available` again, also after a failed generation (which records `failure_code = variation_failed`). Both values are usable.
+- `pending_scan`: a completed multipart upload until `MediaScan::finalize()` accepts it.
+- `quarantined`: a scan result that is not clean or does not match the stored bytes.
+
+`pending_upload`, `failed` and `deleted` are never assigned to Media rows by native operations; only `MediaImport` copies them from a legacy source row. Deletion is a soft delete: `MediaLibrary::delete()` sets `deleted_at` and leaves the status as it was, so test `trashed()`, not the status. A failed variation is marked `failed` on its own `MediaImageVariation` row.
+
+Associations are created with `is_active = true` and `replaced_at = null`. Native detach, replace, clear, removal and slot overflow delete association rows instead of deactivating them, and nothing sets `replaced_at`. Readers that filter on `is_active` therefore exclude only rows that a legacy import or the host marked inactive. Soft-deleting Media keeps its association rows; slot reads treat a slot whose Media is deleted or not usable as empty.
 
 ## Storage and operation guarantees
 

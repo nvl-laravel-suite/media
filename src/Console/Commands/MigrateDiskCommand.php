@@ -26,8 +26,8 @@ use Throwable;
  * Migrate media storage metadata and optionally move backing files between disks.
  *
  * Default mode migrates the `disk` column and can move whole folder trees.
- * Database-only mode can also rewrite the `folder` column using prefix
- * replacement without touching the filesystem.
+ * Folder mode (`--column=folder`) requires `--records-only`: it rewrites the
+ * `folder` column by prefix replacement without touching the filesystem.
  */
 class MigrateDiskCommand extends Command
 {
@@ -42,7 +42,7 @@ class MigrateDiskCommand extends Command
         {--on-disk= : Restrict folder migrations to a specific disk}
         {--associable-type=* : Restrict to media associated with one or more model morph classes/types}
         {--collection=* : Restrict to media associated through one or more collections}
-        {--records-only : Update database records only; do not move filesystem content}
+        {--records-only : Update database records only; do not move filesystem content (required for folder migrations)}
         {--dry-run : Preview without moving or updating}';
 
     /** @var string */
@@ -352,7 +352,10 @@ class MigrateDiskCommand extends Command
     }
 
     /**
-     * Rewrite media folder prefixes for selected records.
+     * Rewrite media folder prefixes for selected records, under each record's mutation lock.
+     *
+     * Metadata only: no object is moved and persisted original or variation paths are not rewritten, so the caller
+     * must already have the originals under the new folder, or use it where the resulting paths do not change.
      *
      * @param  string  $from  Source folder prefix
      * @param  string  $to  Destination folder prefix
@@ -444,21 +447,36 @@ class MigrateDiskCommand extends Command
         $updated = 0;
 
         $query->chunkById(500, function ($records) use ($hasPrefix, $normalizedFrom, $normalizedTo, &$updated): void {
-            foreach ($records as $media) {
-                $folder = (string) $media->folder;
+            $ids = array_values($records->filter(static fn (Media $media): bool => $hasPrefix((string) $media->folder))->modelKeys());
 
-                if (! $hasPrefix($folder)) {
-                    continue;
-                }
-
-                $nextFolder = $this->replaceFolderPrefix($folder, $normalizedFrom, $normalizedTo);
-
-                (MediaModelRegistry::newInstance())->getConnection()->table((MediaModelRegistry::newInstance())->getTable())
-                    ->where('id', $media->id)
-                    ->update(['folder' => $nextFolder]);
-
-                $updated++;
+            if ($ids === []) {
+                return;
             }
+
+            $updated += $this->mutationLock->executeMany($ids, function () use ($ids, $hasPrefix, $normalizedFrom, $normalizedTo): int {
+                $model = MediaModelRegistry::newInstance();
+
+                return $model->getConnection()->transaction(function () use ($model, $ids, $hasPrefix, $normalizedFrom, $normalizedTo): int {
+                    $updated = 0;
+                    $locked = $model->newQuery()->withTrashed()->whereKey($ids)->orderBy('id')->lockForUpdate()->get(['id', 'folder']);
+
+                    foreach ($locked as $media) {
+                        $folder = (string) $media->folder;
+
+                        if (! $hasPrefix($folder)) {
+                            continue;
+                        }
+
+                        $model->getConnection()->table($model->getTable())
+                            ->where('id', $media->id)
+                            ->update(['folder' => $this->replaceFolderPrefix($folder, $normalizedFrom, $normalizedTo)]);
+
+                        $updated++;
+                    }
+
+                    return $updated;
+                });
+            });
         });
 
         $this->newLine();
@@ -531,6 +549,12 @@ class MigrateDiskCommand extends Command
         if ($column === 'folder') {
             if (trim($from) === '') {
                 $this->error('Folder migrations require a non-empty --from value.');
+
+                return false;
+            }
+
+            if (! $recordsOnly) {
+                $this->error('Folder migrations rewrite only the folder column and move no objects. Pass --records-only once original objects already exist under the new folder (or their paths do not change).');
 
                 return false;
             }

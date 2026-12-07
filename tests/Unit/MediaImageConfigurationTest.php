@@ -16,9 +16,13 @@ it('forces quality one hundred for lossless output', function () {
     $preset = MediaImageConfiguration::normalizePreset(['format' => ImageFormat::Webp, 'compression' => ImageCompression::Lossless, 'quality' => 25]);
     expect($preset['compression'])->toBe('lossless')->and($preset['quality'])->toBe(100);
 });
-it('skips output conversion for equivalent and unsafe source formats', function () {
+it('skips output conversion for unsafe source formats and bounds same-format sources', function () {
     config(['nvl-media.output_conversion' => ['enabled' => true, 'format' => ImageFormat::Webp, 'max_size' => 1200, 'fit' => ImageFit::Max, 'skip_formats' => ['svg', 'gif']]]);
-    expect(MediaImageConfiguration::outputConversion('webp'))->toBeNull()->and(MediaImageConfiguration::outputConversion('svg'))->toBeNull()->and(MediaImageConfiguration::outputConversion('jpg'))->toMatchArray(['format' => 'webp', 'max_size' => 1200, 'fit' => 'max']);
+    expect(MediaImageConfiguration::outputConversion('webp'))->toMatchArray(['format' => 'webp', 'max_size' => 1200, 'fit' => 'max'])->and(MediaImageConfiguration::outputConversion('svg'))->toBeNull()->and(MediaImageConfiguration::outputConversion('gif'))->toBeNull()->and(MediaImageConfiguration::outputConversion('jpg'))->toMatchArray(['format' => 'webp', 'max_size' => 1200, 'fit' => 'max']);
+});
+it('skips an output conversion that would only re-encode a source into its own format', function () {
+    config(['nvl-media.output_conversion' => ['enabled' => true, 'format' => ImageFormat::Jpeg, 'skip_formats' => ['svg', 'gif']]]);
+    expect(MediaImageConfiguration::outputConversion('jpeg'))->toBeNull()->and(MediaImageConfiguration::outputConversion('jpg'))->toBeNull()->and(MediaImageConfiguration::outputConversion('png'))->toMatchArray(['format' => 'jpg']);
 });
 it('builds compatible and dimension-bearing safe variation filenames', function () {
     config(['nvl-media.variation_naming.pattern' => '{basename}-{label}.{extension}']);

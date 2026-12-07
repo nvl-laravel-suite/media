@@ -102,22 +102,34 @@ it('updates disk records in records-only mode without requiring a configured sou
 });
 it('supports dry-run folder migrations without modifying database records', function (): void {
     $media = createMigratableMedia(['folder' => 'media/vendors/123/docs']);
-    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'media/vendors', '--to' => 'vendors', '--dry-run' => true, '--no-interaction' => true])->assertExitCode(0);
+    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'media/vendors', '--to' => 'vendors', '--records-only' => true, '--dry-run' => true, '--no-interaction' => true])->assertExitCode(0);
     expect($media->fresh()->folder)->toBe('media/vendors/123/docs');
 });
 it('migrates folder prefixes for matching database records', function (): void {
     $matching = createMigratableMedia(['disk' => 'public', 'folder' => 'media/vendors/123/docs']);
     $otherDisk = createMigratableMedia(['disk' => 's3', 'folder' => 'media/vendors/999/docs']);
     $alreadyClean = createMigratableMedia(['disk' => 'public', 'folder' => 'vendors/123/docs']);
-    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'media/vendors', '--to' => 'vendors', '--on-disk' => 'public'])->expectsConfirmation('Proceed?', 'yes')->assertExitCode(0);
+    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'media/vendors', '--to' => 'vendors', '--on-disk' => 'public', '--records-only' => true])->expectsConfirmation('Proceed?', 'yes')->assertExitCode(0);
     expect($matching->fresh()->folder)->toBe('vendors/123/docs')->and($otherDisk->fresh()->folder)->toBe('media/vendors/999/docs')->and($alreadyClean->fresh()->folder)->toBe('vendors/123/docs');
 });
+it('refuses a folder migration that does not acknowledge it moves no objects', function (bool $dryRun): void {
+    Storage::fake('public');
+    $media = createMigratableMedia(['folder' => 'legacy/vendors/1']);
+    Storage::disk('public')->put($media->buildPath(), 'original');
+
+    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'legacy/vendors', '--to' => 'vendors', '--dry-run' => $dryRun, '--no-interaction' => true])
+        ->expectsOutputToContain('--records-only')
+        ->assertExitCode(1);
+
+    expect($media->fresh()->folder)->toBe('legacy/vendors/1');
+    Storage::disk('public')->assertExists($media->buildPath());
+})->with(['apply' => false, 'dry run' => true]);
 it('migrates every folder prefix beyond the first chunk', function (): void {
     for ($index = 0; $index < 501; $index++) {
         createMigratableMedia(['folder' => 'legacy/vendors/'.$index]);
     }
 
-    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'legacy/vendors', '--to' => 'vendors', '--no-interaction' => true])->assertExitCode(0);
+    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'legacy/vendors', '--to' => 'vendors', '--records-only' => true, '--no-interaction' => true])->assertExitCode(0);
 
     expect(Media::query()->where('folder', 'like', 'legacy/vendors/%')->count())->toBe(0)
         ->and(Media::query()->where('folder', 'like', 'vendors/%')->count())->toBe(501);
@@ -412,7 +424,7 @@ it('rewrites only the exact folder prefix, not folders that merely match it as a
     $caseLookalike = createMigratableMedia(['folder' => 'Team_A/reports']);
     $prefixLookalike = createMigratableMedia(['folder' => 'team_a2/reports']);
 
-    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'team_a', '--to' => 'archive', '--no-interaction' => true])
+    $this->artisan('nvl:media:migrate-disk', ['--column' => 'folder', '--from' => 'team_a', '--to' => 'archive', '--records-only' => true, '--no-interaction' => true])
         ->expectsOutputToContain('Updated 2 records')
         ->assertExitCode(0);
 

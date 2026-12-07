@@ -203,7 +203,7 @@ Slot-specific `maxFileSize()` may further restrict an upload. Source boundaries 
 
 ## Remote sources
 
-Remote URL ingestion is opt-in and has no effect on request, local, disk, string, or base64 uploads.
+The package provides no supported remote URL ingestion API: `MediaUploader::upload()` accepts an `UploadedFile` only. A host that fetches remote files owns that download, including its address, redirect, size and time limits, and passes the downloaded file to `upload()`. The keys below configure only the package's internal URL source resolver and the matching `nvl:media:doctor` checks; no public upload path reads them. Keep `enabled` at `false`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -226,7 +226,7 @@ NVL_MEDIA_REMOTE_MAXIMUM_BYTES=10485760
 NVL_MEDIA_REMOTE_VERIFY_CONNECTED_IP=true
 ```
 
-When enabled, every URL and redirect is restricted to HTTP/HTTPS, credential-free URLs, allowed ports, and public A/AAAA results. Requests are pinned to the validated result set while preserving hostname, TLS SNI, and certificate verification. Automatic redirects are disabled. Retries remain inside the validated IP set.
+When enabled, the internal resolver restricts every URL and redirect to HTTP/HTTPS, credential-free URLs, allowed ports, and public A/AAAA results. Requests are pinned to the validated result set while preserving hostname, TLS SNI, and certificate verification. Automatic redirects are disabled. Retries remain inside the validated IP set.
 
 The connected-IP check may be disabled only for deterministic test transports or a controlled custom boundary. Production doctor rejects it when remote ingestion is enabled.
 
@@ -384,7 +384,7 @@ These values are application defaults, not universal visual targets. Validate th
 | `nvl-media.output_conversion.enabled` | `true` | Generate the `optimized` output |
 | `nvl-media.output_conversion.format` | WebP | Optimized format |
 | `nvl-media.output_conversion.compression` | lossy | Optimized compression |
-| `nvl-media.output_conversion.max_size` | `NVL_MEDIA_IMAGE_MAX_SIZE`, default `1200` | Longest-edge bound |
+| `nvl-media.output_conversion.max_size` | `NVL_MEDIA_IMAGE_MAX_SIZE`, default `1200` | Longest-edge bound; also applied to sources already in the target format |
 | `nvl-media.output_conversion.fit` | max | Preserve aspect ratio and never upscale |
 | `nvl-media.output_conversion.skip_formats` | `['svg', 'gif']` | Formats excluded from optimized output |
 | `nvl-media.variation_naming.pattern` | `{basename}-{label}.{extension}` | Stored variation key pattern |
@@ -636,7 +636,7 @@ NVL_MEDIA_REMOTE_SOURCES_ENABLED=false
 NVL_MEDIA_MULTIPART_ENABLED=false
 ```
 
-Enable remote ingestion and multipart independently only where required, then apply their additional gates.
+Enable multipart only where required, then apply its additional gates. Remote sources stay disabled because no public upload path uses them.
 
 ## Related references
 

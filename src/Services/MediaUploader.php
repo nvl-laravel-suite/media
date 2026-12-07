@@ -59,10 +59,14 @@ final class MediaUploader
         private readonly MediaReplacementStager $stager,
         private readonly ImageOptimizationService $originalImages,
         private readonly MediaTemporaryFileRegistry $temporaryFiles,
+        private readonly MediaSlotAcceptances $slotAcceptances,
     ) {}
 
     /**
      * Upload a file to the given disk and persist the Media record.
+     *
+     * When the slot has a custom `acceptsFile()` callback, the accepted record may then be attached with the same
+     * slot definition through `MediaAttachments::attach(..., slot: $slot)` in the same request or job.
      *
      * @param  array<array-key, mixed>  $tags  Flat list of classification tags
      * @param  array<string, mixed>  $metadata  Arbitrary key-value pairs stored with the media
@@ -115,7 +119,10 @@ final class MediaUploader
                 $validatedFile = $this->ingestion->inspect($file, [new MediaSlot($slot->name)], $file->getClientOriginalName());
             }
 
-            return $this->uploadValidated($actor, $file, $disk, $model, $slot, $isPublic, $tags, $metadata, $folderOverride, $allowDuplicates, $deduplicateExisting, $skipAutoVariations, $normalizedVariationDefinitions, $validatedFile);
+            $media = $this->uploadValidated($actor, $file, $disk, $model, $slot, $isPublic, $tags, $metadata, $folderOverride, $allowDuplicates, $deduplicateExisting, $skipAutoVariations, $normalizedVariationDefinitions, $validatedFile);
+            $this->slotAcceptances->record($slot, $media);
+
+            return $media;
         } finally {
             if ($converted instanceof UploadedFile) {
                 $this->temporaryFiles->release($converted->getPathname());
