@@ -11,8 +11,6 @@ Synchronous `MediaContentScanner::scan(UploadedFile $file): void` throws to reje
 - `HasNvlMedia`: [HasNvlMedia](../src/Contracts/HasNvlMedia.php).
 - `MediaAuthorization`: [MediaAuthorization](../src/Contracts/MediaAuthorization.php).
 - `MediaBatchAuthorization`: [MediaBatchAuthorization](../src/Contracts/MediaBatchAuthorization.php).
-- `MediaCatalogAccess`: [MediaCatalogAccess](../src/Contracts/MediaCatalogAccess.php).
-- `MediaCatalogImport`: [MediaCatalogImport](../src/Contracts/MediaCatalogImport.php).
 - `MediaContentScanner`: [MediaContentScanner](../src/Contracts/MediaContentScanner.php).
 - `MediaHostResolver`: [MediaHostResolver](../src/Contracts/MediaHostResolver.php).
 - `MediaSearchDriver`: [MediaSearchDriver](../src/Contracts/MediaSearchDriver.php).
@@ -24,7 +22,6 @@ Synchronous `MediaContentScanner::scan(UploadedFile $file): void` throws to reje
 Events carry committed domain facts. Publish side effects after the real outer commit and preserve rollback behavior. Consumers own display copy, notification delivery and response projections.
 
 - `MediaAttached`: [MediaAttached](../src/Events/MediaAttached.php).
-- `MediaCatalogGrantAudited`: [MediaCatalogGrantAudited](../src/Events/MediaCatalogGrantAudited.php).
 - `MediaDetached`: [MediaDetached](../src/Events/MediaDetached.php).
 - `MediaMutated`: [MediaMutated](../src/Events/MediaMutated.php).
 - `MediaUploaded`: [MediaUploaded](../src/Events/MediaUploaded.php).

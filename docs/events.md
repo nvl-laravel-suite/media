@@ -12,7 +12,7 @@ Callbacks are not a durable outbox. A process exit after commit can lose deliver
 
 ## Payloads and producers
 
-All classes implement the native `DomainEvent` and `OwnershipQueuedJob` contracts. `schemaVersion(): int` returns the payload version; `ownershipJobEnvelope()` returns the authority captured when the event was constructed. Actor/owner identifiers and envelopes do not grant a listener permission to read private storage.
+All classes implement the native `DomainEvent` contract. `schemaVersion(): int` returns the payload version. Actor/owner identifiers do not grant a listener permission to read private storage.
 
 Association snapshots contain only `media_id`, `associable_type`, `associable_id`, `collection` and nullable `locale`. They exclude arbitrary association metadata. Payloads contain no models, private paths, object bytes, signed URLs or temporary credentials. Constructors accepting arrays do not sanitize arbitrary host-added data recursively.
 
@@ -22,7 +22,6 @@ Association snapshots contain only `media_id`, `associable_type`, `associable_id
 | [MediaDetached](../src/Events/MediaDetached.php) | `string $mediaId`, `array $affectedAssociations`, `int $schemaVersion = 1` | [MediaAttachments::detach()](../src/Services/MediaAttachments.php), on the configured Media connection |
 | [MediaMutated](../src/Events/MediaMutated.php) | `string $mediaId`, `string $mutation`, `array $affectedAssociations = []`, `int $schemaVersion = 1` | [MediaLibrary](../src/Services/MediaLibrary.php) and [MediaUploader](../src/Services/MediaUploader.php), on the affected Media connection |
 | [MediaUploaded](../src/Events/MediaUploaded.php) | `string $mediaId`, `int $schemaVersion = 1` | [MediaUploader::upload()](../src/Services/MediaUploader.php), when a new row/object is created |
-| [MediaCatalogGrantAudited](../src/Events/MediaCatalogGrantAudited.php) | `string $operation`, `string $grantId`, `string $ownerScopeKey`, `string $mediaId`, `int $sourceRevision`, `int $grantRevision`, `int $schemaVersion = 1` | Schema only: current `MediaOwnerCatalog` methods do not emit this event |
 
 `MediaAttached::fromAssociation()` captures the persisted association. Detachment and deletion capture snapshot lists before removing rows. Mutation names currently emitted are `renamed`, `metadata_updated`, `relocated`, `deleted`, `moved` and `file_replaced`. Deletion supplies affected associations; ordinary mutations use the empty list default. Deduplicated upload reuse does not emit a new `MediaUploaded` fact. Do not assume every catalog, tag, variation or scan operation emits an event.
 

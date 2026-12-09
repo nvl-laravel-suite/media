@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use Nvl\Media\Providers\MediaServiceProvider;
-use Nvl\Ownership\Providers\OwnershipServiceProvider;
 use Nvl\Support\Providers\LocaleServiceProvider;
 use Nvl\Translatable\Providers\TranslatableServiceProvider;
 use Orchestra\Testbench\TestCase;
@@ -50,8 +49,7 @@ foreach ($manifest['autoload']['psr-4'] as $prefix => $relative) {
 }
 $loader->register();
 
-$optional = class_exists(OwnershipServiceProvider::class)
-    || class_exists(S3Client::class)
+$optional = class_exists(S3Client::class)
     || class_exists(AwsS3V3Adapter::class);
 if ($optional) {
     throw new RuntimeException('The distribution smoke test accidentally loaded an optional dependency.');

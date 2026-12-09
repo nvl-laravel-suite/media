@@ -28,28 +28,6 @@ class MediaFactory extends Factory
     }
 
     /**
-     * Prepare native parent and owner facts after Laravel expands relationships.
-     *
-     * @internal
-     */
-    public function configure(): static
-    {
-        $expandRelationships = true;
-
-        return $this->state(function () use (&$expandRelationships): array {
-            $expandRelationships = $this->expandRelationships;
-
-            return [];
-        })->afterMaking(function (Media $model) use (&$expandRelationships): void {
-            if (! $expandRelationships) {
-                return;
-            }
-
-            FactoryGuard::root($model, 'media.assets');
-        });
-    }
-
-    /**
      * @return array<model-property<Media>, mixed>
      */
     public function definition(): array

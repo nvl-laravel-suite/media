@@ -20,8 +20,6 @@ use Nvl\Media\Events\MediaUploaded;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaImageVariation;
-use Nvl\Media\Ownership\MediaOwnership;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
 use Nvl\Media\Slots\MediaSlot;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaHashGenerator;
@@ -52,7 +50,6 @@ final class MediaUploader
         private readonly MediaDeduplicationLock $deduplicationLock,
         private readonly MediaMutationLock $mutationLock,
         private readonly MediaVariationDefinitionNormalizer $definitionNormalizer,
-        private readonly MediaOwnershipParentResolver $owners,
         private readonly DomainEventDispatcher $domainEvents,
         private readonly ConnectionCommitCallbacks $eventCommits,
         private readonly PackageLogger $packageLogger,
@@ -97,9 +94,6 @@ final class MediaUploader
         $actor = MediaActors::assert($actor);
         if ($slot->isExclusive() && $deduplicateExisting === true) {
             throw new \InvalidArgumentException("Exclusive Media slot [{$slot->name}] cannot deduplicate existing uploads.");
-        }
-        if (MediaOwnership::active()) {
-            $model = $this->owners->resolve($model);
         }
         $this->access->authorize($actor, MediaAbility::Upload, owner: $model);
         $this->diskGuard->assertAllowed($disk, $isPublic ? MediaVisibility::Public : MediaVisibility::Private);
@@ -353,10 +347,7 @@ final class MediaUploader
                     'upload_new_object',
                 );
 
-                $pathIdentity = MediaOwnership::active() ? ['storage_path' => $stored_path] : [];
-
                 $created = MediaModelRegistry::create([
-                    ...$pathIdentity,
                     'filename' => $fileName,
                     'hash' => $hash,
                     'extension' => $validatedFile['extension'],

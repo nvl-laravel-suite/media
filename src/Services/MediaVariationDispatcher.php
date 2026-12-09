@@ -13,9 +13,7 @@ use Nvl\Media\Models\Media;
 use Nvl\Media\Slots\MediaSlot;
 use Nvl\Media\Support\MediaImageConfiguration;
 use Nvl\Media\Support\MediaQueueConfiguration;
-use Nvl\Media\Support\MediaQueueEnvelope;
 use Nvl\Support\Logging\PackageLogger;
-use Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope;
 use Throwable;
 
 /**
@@ -207,9 +205,8 @@ final class MediaVariationDispatcher
      */
     private function dispatchDefinitions(Media $media, array $definitions, bool $missingOnly = false): void
     {
-        $envelope = MediaQueueEnvelope::ownership();
-        $this->fileEffects->afterCommit(function () use ($media, $definitions, $missingOnly, $envelope): void {
-            $this->dispatchDefinitionsNow($media, $definitions, $missingOnly, $envelope);
+        $this->fileEffects->afterCommit(function () use ($media, $definitions, $missingOnly): void {
+            $this->dispatchDefinitionsNow($media, $definitions, $missingOnly);
         });
     }
 
@@ -222,7 +219,6 @@ final class MediaVariationDispatcher
         Media $media,
         array $definitions,
         bool $missingOnly = false,
-        ?OwnershipJobEnvelope $envelope = null,
     ): void {
         if (! $media->isAvailable()
             || ! $media->type->supportsConversions()
@@ -260,7 +256,6 @@ final class MediaVariationDispatcher
                         $definition->name,
                         $definition,
                         $media->revision,
-                        $envelope,
                     )->afterCommit();
 
                     continue;
@@ -271,7 +266,6 @@ final class MediaVariationDispatcher
                     $definition->name,
                     $definition,
                     $media->revision,
-                    $envelope,
                 ), 'handle']);
             } catch (Throwable $e) {
                 $this->packageLogger->log('media', 'warning', 'nvl.media.variation_dispatch.failed', ['media_id' => $media->id, 'exception' => $e::class], 'normal');

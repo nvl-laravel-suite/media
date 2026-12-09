@@ -16,13 +16,10 @@ use LogicException;
 use Nvl\Media\Enums\MediaOwnerSlotOperationStatus;
 use Nvl\Media\Enums\MediaOwnerSlotOperationType;
 use Nvl\Media\Models\MediaOwnerSlotOperation;
-use Nvl\Media\Ownership\MediaOwnership;
-use Nvl\Media\Ownership\MediaOwnershipConstraints;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Media\Support\MediaOwnerSlotOperationClaim;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Owns portable idempotency claims for Media owner-slot mutations.
@@ -31,11 +28,6 @@ use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
  */
 final class MediaOwnerSlotIdempotency
 {
-    public function __construct(
-        private readonly OwnershipBoundary $ownershipBoundary,
-        private readonly MediaOwnershipConstraints $ownershipConstraints,
-    ) {}
-
     /**
      * Claim a request, return its completed result, or reject unsafe key reuse.
      *
@@ -54,7 +46,6 @@ final class MediaOwnerSlotIdempotency
         $actorIdentity = $this->actorIdentity($actor);
         $slot = $this->slot($slot);
         $requestHash = $this->requestHash(
-            tenant: $this->ownershipPartition(),
             actor: $actorIdentity,
             owner: $ownerIdentity,
             slot: $slot,
@@ -134,7 +125,6 @@ final class MediaOwnerSlotIdempotency
     ): ?MediaOwnerSlotOperationClaim {
         $key = $this->idempotencyKey($key);
         $requestHash = $this->requestHash(
-            tenant: $this->ownershipPartition(),
             actor: $this->actorIdentity($actor),
             owner: $this->ownerIdentity($owner),
             slot: $this->slot($slot),
@@ -169,7 +159,6 @@ final class MediaOwnerSlotIdempotency
     ): ?MediaOwnerSlotOperationClaim {
         $key = $this->idempotencyKey($key);
         $requestHash = $this->requestHash(
-            tenant: $this->ownershipPartition(),
             actor: $this->actorIdentity($actor),
             owner: $this->ownerIdentity($owner),
             slot: $this->slot($slot),
@@ -516,12 +505,7 @@ final class MediaOwnerSlotIdempotency
     /** @return Builder<MediaOwnerSlotOperation> */
     private function operationQuery(): Builder
     {
-        $query = MediaOwnerSlotOperation::query();
-        if (config('nvl-ownership.enabled') === true && MediaOwnership::active()) {
-            $this->ownershipConstraints->assertUnique($query->getModel()->getConnection(), $query->getModel()->getTable(), ['owner_scope_key', 'idempotency_key']);
-        }
-
-        return $this->ownershipBoundary->query($query, 'media.slot-operations');
+        return MediaOwnerSlotOperation::query();
     }
 
     /**
@@ -688,12 +672,6 @@ final class MediaOwnerSlotIdempotency
         return $slot;
     }
 
-    /** Resolve the stable tenant component of one idempotency identity. */
-    private function ownershipPartition(): string
-    {
-        return $this->ownershipBoundary->key('media.slot-operations', 'receipt');
-    }
-
     /**
      * Hash one canonical request without storing its mutation payload.
      *
@@ -702,7 +680,6 @@ final class MediaOwnerSlotIdempotency
      * @param  array<array-key, mixed>  $payload
      */
     private function requestHash(
-        string $tenant,
         array $actor,
         array $owner,
         string $slot,
@@ -713,7 +690,6 @@ final class MediaOwnerSlotIdempotency
             $encoded = json_encode(
                 $this->canonicalValue([
                     'version' => 2,
-                    'tenant' => $tenant,
                     'actor' => $actor,
                     'owner' => $owner,
                     'slot' => $slot,

@@ -17,14 +17,11 @@ use Nvl\Media\Enums\MediaVisibility;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaMultipartUpload;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Media\Support\MediaHashGenerator;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Logging\PackageLogger;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 use Throwable;
 
 /**
@@ -34,7 +31,19 @@ use Throwable;
  */
 final class MediaMultipart
 {
-    public function __construct(private readonly MediaDiskGuard $diskGuard, private readonly MediaDiskGateway $disks, private readonly MediaPathResolver $paths, private readonly MediaAuthorization $authorization, private readonly MultipartUploadGateway $gateway, private readonly MediaFileTypePolicy $fileTypes, private readonly MediaMultipartSessionMapper $sessionMapper, private readonly OwnershipBoundary $tenantBoundary, private readonly PackageLogger $packageLogger, private readonly MediaFileEffectScheduler $fileEffects, private readonly MediaMultipartLock $lock, private readonly OwnershipWriter $ownershipWriter, private readonly MediaFileOperator $files) {}
+    public function __construct(
+        private readonly MediaDiskGuard $diskGuard,
+        private readonly MediaDiskGateway $disks,
+        private readonly MediaPathResolver $paths,
+        private readonly MediaAuthorization $authorization,
+        private readonly MultipartUploadGateway $gateway,
+        private readonly MediaFileTypePolicy $fileTypes,
+        private readonly MediaMultipartSessionMapper $sessionMapper,
+        private readonly PackageLogger $packageLogger,
+        private readonly MediaFileEffectScheduler $fileEffects,
+        private readonly MediaMultipartLock $lock,
+        private readonly MediaFileOperator $files,
+    ) {}
 
     /** Begin one verified upload session.
      * @param  array<string, mixed>  $data
@@ -85,7 +94,7 @@ final class MediaMultipart
         $folder = $this->paths->normalizeFolder($data['folder'] ?? 'pending');
         $objectKey = implode('/', array_filter([$this->paths->storageFolder($folder, $data['disk']), MediaHashGenerator::generateForExtension($fileType['extension'])], static fn (string $part): bool => $part !== ''));
         $session = new MediaMultipartUpload;
-        $session->forceFill([...$this->tenantBoundary->attributes('media.multipart'), 'disk' => $data['disk'], 'object_key' => $objectKey, 'object_key_hash' => hash('sha256', $objectKey), 'display_filename' => $fileType['displayFilename'], 'canonical_extension' => $fileType['extension'], 'declared_mime' => $fileType['mimeType'], 'expected_size' => $data['size'], 'expected_checksum' => $data['checksum'], 'visibility' => $data['visibility'], 'uploader_id' => (string) MediaActors::id($actor), 'uploader_type' => MediaActors::type($actor), 'expires_at' => now()->utc()->addMinutes(MediaConfiguration::integer('nvl-media.multipart.session_minutes', 60, 1)), 'part_size' => $partSize, 'expected_parts' => $expectedParts, 'minimum_part_size' => $minimumPartSize, 'maximum_part_size' => $maximumPartSize, 'maximum_parts' => $maximumParts, 'status' => MediaMultipartStatus::Initiated])->save();
+        $session->forceFill(['disk' => $data['disk'], 'object_key' => $objectKey, 'object_key_hash' => hash('sha256', $objectKey), 'display_filename' => $fileType['displayFilename'], 'canonical_extension' => $fileType['extension'], 'declared_mime' => $fileType['mimeType'], 'expected_size' => $data['size'], 'expected_checksum' => $data['checksum'], 'visibility' => $data['visibility'], 'uploader_id' => (string) MediaActors::id($actor), 'uploader_type' => MediaActors::type($actor), 'expires_at' => now()->utc()->addMinutes(MediaConfiguration::integer('nvl-media.multipart.session_minutes', 60, 1)), 'part_size' => $partSize, 'expected_parts' => $expectedParts, 'minimum_part_size' => $minimumPartSize, 'maximum_part_size' => $maximumPartSize, 'maximum_parts' => $maximumParts, 'status' => MediaMultipartStatus::Initiated])->save();
         $sessionData = $this->sessionMapper->toData($session);
         try {
             $this->gateway->initiate($sessionData);
@@ -326,12 +335,7 @@ final class MediaMultipart
             $folder = $this->paths->logicalFolderFromStoragePath($locked->object_key, $locked->disk);
             $media = MediaModelRegistry::query()->firstOrNew(['upload_session_id' => $locked->id]);
             if (! $media->exists) {
-                $media->forceFill([...MediaOwnership::active() ? ['storage_path' => $locked->object_key] : [], 'filename' => $locked->display_filename, 'hash' => (string) $pathInfo['basename'], 'extension' => $locked->canonical_extension, 'mime_type' => $locked->declared_mime, 'size' => $locked->expected_size, 'disk' => $locked->disk, 'folder' => $folder !== '' && $folder !== '.' ? $folder : null, 'visibility' => $locked->visibility, 'status' => MediaLifecycleStatus::PendingScan, 'available_at' => null, 'type' => MediaType::fromExtension($locked->canonical_extension), 'digest' => $locked->expected_checksum, 'uploaded_by' => $locked->uploader_id, 'uploaded_by_type' => $locked->uploader_type]);
-                $this->ownershipWriter->create(MediaModelRegistry::modelClass(), static function (array $attributes) use ($media): Media {
-                    $media->forceFill($attributes)->save();
-
-                    return $media;
-                });
+                $media->forceFill(['filename' => $locked->display_filename, 'hash' => (string) $pathInfo['basename'], 'extension' => $locked->canonical_extension, 'mime_type' => $locked->declared_mime, 'size' => $locked->expected_size, 'disk' => $locked->disk, 'folder' => $folder !== '' && $folder !== '.' ? $folder : null, 'visibility' => $locked->visibility, 'status' => MediaLifecycleStatus::PendingScan, 'available_at' => null, 'type' => MediaType::fromExtension($locked->canonical_extension), 'digest' => $locked->expected_checksum, 'uploaded_by' => $locked->uploader_id, 'uploaded_by_type' => $locked->uploader_type])->save();
             }
             $locked->forceFill(['status' => MediaMultipartStatus::Completed, 'completed_media_id' => $media->id, 'provider_object_identity' => $object['objectIdentity'], 'failure_code' => null, 'failure_context' => null])->save();
 

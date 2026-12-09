@@ -15,16 +15,12 @@ use Nvl\Media\Models\Media;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Media\Services\MediaVariations;
 use Nvl\Media\Support\MediaQueueConfiguration;
-use Nvl\Media\Support\MediaQueueEnvelope;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Facades\PackageLog;
-use Nvl\Support\Ownership\Contracts\OwnershipQueuedJob;
-use Nvl\Support\Ownership\Enums\OwnershipContextMode;
-use Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope;
 use Throwable;
 
 /** GenerateImageVariationJob: queued generation of a single image variation for a media record. */
-final class GenerateImageVariationJob implements OwnershipQueuedJob, ShouldBeUnique, ShouldQueue
+final class GenerateImageVariationJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -39,14 +35,6 @@ final class GenerateImageVariationJob implements OwnershipQueuedJob, ShouldBeUni
 
     public readonly ConversionDefinition $definition;
 
-    private readonly OwnershipJobEnvelope $ownershipEnvelope;
-
-    /** Carry scalar producer authority before native scheduling. */
-    public function ownershipJobEnvelope(): OwnershipJobEnvelope
-    {
-        return $this->ownershipEnvelope;
-    }
-
     /**
      * @param  array<string, mixed>|ConversionDefinition  $presetConfig
      */
@@ -55,9 +43,7 @@ final class GenerateImageVariationJob implements OwnershipQueuedJob, ShouldBeUni
         public readonly string $presetName,
         array|ConversionDefinition $presetConfig,
         public readonly int $sourceRevision = 1,
-        ?OwnershipJobEnvelope $envelope = null,
     ) {
-        $this->ownershipEnvelope = $envelope ?? MediaQueueEnvelope::ownership();
         $this->definition = $presetConfig instanceof ConversionDefinition
             ? $presetConfig
             : ConversionDefinition::fromPreset($presetName, $presetConfig);
@@ -73,13 +59,7 @@ final class GenerateImageVariationJob implements OwnershipQueuedJob, ShouldBeUni
      */
     public function uniqueId(): string
     {
-        $identity = $this->mediaId.':'.$this->sourceRevision.':'.$this->presetName;
-
-        if ($this->ownershipEnvelope->context()->mode !== OwnershipContextMode::Disabled) {
-            return MediaQueueEnvelope::key($this->ownershipEnvelope, $identity);
-        }
-
-        return $identity;
+        return $this->mediaId.':'.$this->sourceRevision.':'.$this->presetName;
     }
 
     /**

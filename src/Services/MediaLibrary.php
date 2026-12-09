@@ -15,8 +15,6 @@ use Nvl\Media\Exceptions\MediaInUseException;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaImageVariation;
-use Nvl\Media\Ownership\MediaOwnership;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaAssociationSnapshot;
 use Nvl\Support\Enums\SystemActor;
@@ -49,7 +47,7 @@ final class MediaLibrary
         private readonly MediaPathResolver $paths,
         private readonly MediaReader $queries,
         private readonly MediaPathResolver $pathResolver,
-        private readonly MediaOwnershipParentResolver $owners,
+        private readonly MediaOwnerResolver $owners,
     ) {}
 
     /**
@@ -297,7 +295,7 @@ final class MediaLibrary
                     'disk' => $disk,
                     'visibility' => $visibility,
                     'revision' => $nextRevision,
-                    ...(MediaOwnership::active() || (is_string($locked->storage_path) && $locked->storage_path !== '') ? ['storage_path' => $targetOriginal] : []),
+                    ...(is_string($locked->storage_path) && $locked->storage_path !== '' ? ['storage_path' => $targetOriginal] : []),
                 ])->save();
                 $locked->imageVariations()->update(['source_revision' => $nextRevision]);
                 if ($rewritePaths) {

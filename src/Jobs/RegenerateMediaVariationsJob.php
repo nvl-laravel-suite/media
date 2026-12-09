@@ -17,10 +17,7 @@ use Nvl\Media\Models\Media;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Media\Services\MediaVariationDispatcher;
 use Nvl\Media\Support\MediaQueueConfiguration;
-use Nvl\Media\Support\MediaQueueEnvelope;
 use Nvl\Support\Facades\PackageLog;
-use Nvl\Support\Ownership\Contracts\OwnershipQueuedJob;
-use Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope;
 use Throwable;
 
 /**
@@ -30,7 +27,7 @@ use Throwable;
  * instances for each requested variation label, then continues from its last id in a new job.
  * Supports filtering by type, disk, date range, and specific preset names.
  */
-final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQueue
+final class RegenerateMediaVariationsJob implements ShouldQueue
 {
     use Batchable;
     use Dispatchable;
@@ -41,14 +38,6 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
     public int $tries;
 
     public int $timeout;
-
-    private readonly OwnershipJobEnvelope $ownershipEnvelope;
-
-    /** Carry scalar producer authority before native scheduling. */
-    public function ownershipJobEnvelope(): OwnershipJobEnvelope
-    {
-        return $this->ownershipEnvelope;
-    }
 
     /**
      * Create a new batch regeneration job.
@@ -68,10 +57,8 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
         private readonly ?string $createdBefore = null,
         private readonly ?array $presetNames = null,
         private readonly int $chunkSize = 500,
-        ?OwnershipJobEnvelope $envelope = null,
         private readonly ?string $afterId = null,
     ) {
-        $this->ownershipEnvelope = $envelope ?? MediaQueueEnvelope::ownership();
         $this->tries = MediaQueueConfiguration::jobInteger('regenerate', 'tries', 1);
         $this->timeout = MediaQueueConfiguration::jobInteger('regenerate', 'timeout', 60);
         $this->onQueue(MediaQueueConfiguration::name());
@@ -112,7 +99,6 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
                     $definition->name,
                     $definition,
                     $media->revision,
-                    $this->ownershipEnvelope,
                 )->afterCommit();
             }
 
@@ -147,7 +133,6 @@ final class RegenerateMediaVariationsJob implements OwnershipQueuedJob, ShouldQu
             $this->createdBefore,
             $this->presetNames,
             $this->chunkSize,
-            $this->ownershipEnvelope,
             $lastId,
         ))->onConnection($this->connection)->onQueue($this->queue);
 

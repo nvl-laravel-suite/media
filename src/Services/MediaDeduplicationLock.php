@@ -13,7 +13,6 @@ use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Config\PackageOptions;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * MediaDeduplicationLock serializes shared digest uploads before file storage.
@@ -26,7 +25,6 @@ final class MediaDeduplicationLock
     private array $heldByTransaction = [];
 
     public function __construct(
-        private readonly OwnershipBoundary $tenantBoundary,
         private readonly MediaTransactionRollbackRegistry $transactions,
     ) {}
 
@@ -110,10 +108,7 @@ final class MediaDeduplicationLock
             ? 'public'
             : 'private:'.($uploadedByType ?? 'untyped').':'.($uploadedBy ?? 'anonymous');
 
-        return 'nvl:media:deduplication:'.hash('sha256', $this->tenantBoundary->key(
-            'media.assets',
-            implode('|', [$digest, $disk, $scope]),
-        ));
+        return 'nvl:media:deduplication:'.hash('sha256', implode('|', [$digest, $disk, $scope]));
     }
 
     /**

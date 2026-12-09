@@ -6,7 +6,6 @@ use Nvl\Media\Contracts\HasNvlMedia;
 use Nvl\Media\Conversions\ConversionDefinition;
 use Nvl\Media\MediaRegistration;
 use Nvl\Media\Models\Media;
-use Nvl\Media\Ownership\MediaOwnerCatalog;
 use Nvl\Media\Services\MediaAssetService;
 use Nvl\Media\Services\MediaAttachments;
 use Nvl\Media\Services\MediaDeliveryPolicy;
@@ -46,7 +45,7 @@ test('the packaged storage skill example uses supported configuration and resolv
 test('the PHP reference covers every public integration method', function (): void {
     $root = dirname(__DIR__, 2);
     $reference = file_get_contents($root.'/docs/php-api.md');
-    $surfaces = [MediaUploader::class, MediaAttachments::class, MediaLibrary::class, MediaReader::class, MediaUrlResolver::class, MediaDeliveryPolicy::class, MediaAssetService::class, MediaMultipart::class, MediaVariations::class, MediaScan::class, MediaImport::class, MediaOwnerCatalog::class, HasNvlMedia::class, MediaRegistration::class, MediaSlot::class, ConversionDefinition::class, Media::class];
+    $surfaces = [MediaUploader::class, MediaAttachments::class, MediaLibrary::class, MediaReader::class, MediaUrlResolver::class, MediaDeliveryPolicy::class, MediaAssetService::class, MediaMultipart::class, MediaVariations::class, MediaScan::class, MediaImport::class, HasNvlMedia::class, MediaRegistration::class, MediaSlot::class, ConversionDefinition::class, Media::class];
     expect($reference)->toBeString();
     $normalizeType = static function (string $type): string {
         $members = array_map(static function (string $union): string {

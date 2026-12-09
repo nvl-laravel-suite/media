@@ -14,7 +14,6 @@ use Nvl\Media\Models\Media;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Media\Services\MediaVariationDispatcher;
 use Nvl\Media\Services\MediaVariations;
-use Nvl\Media\Support\MediaQueueEnvelope;
 use Nvl\Support\Enums\SystemActor;
 use Throwable;
 
@@ -54,12 +53,6 @@ class RegenerateVariationsCommand extends Command
      * @return int Exit code
      */
     public function handle(): int
-    {
-        return $this->handleBounded();
-    }
-
-    /** Execute regeneration inside an already-established ownership boundary. */
-    private function handleBounded(): int
     {
         $type = $this->resolveType();
         $disk = $this->option('disk');
@@ -176,7 +169,6 @@ class RegenerateVariationsCommand extends Command
             createdAfter: $after,
             createdBefore: $before,
             presetNames: ! empty($presetNames) ? $presetNames : null,
-            envelope: MediaQueueEnvelope::ownership(),
         );
 
         Bus::dispatch($job);

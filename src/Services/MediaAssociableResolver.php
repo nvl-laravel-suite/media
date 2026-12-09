@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Nvl\Media\Contracts\HasNvlMedia;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
 use Nvl\Support\OwnerRegistry;
 
 /**
@@ -20,9 +19,9 @@ use Nvl\Support\OwnerRegistry;
  */
 final class MediaAssociableResolver
 {
-    /** Create the mutation resolver with package ownership and shared identity boundaries. */
+    /** Create the mutation resolver with canonical host and shared identity boundaries. */
     public function __construct(
-        private readonly MediaOwnershipParentResolver $owners,
+        private readonly MediaOwnerResolver $owners,
         private readonly OwnerRegistry $identities,
     ) {}
 

@@ -6,25 +6,19 @@ namespace Nvl\Media\Support;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use InvalidArgumentException;
 use Nvl\Media\Contracts\HasNvlMedia;
-use Nvl\Media\Ownership\MediaOwnership;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
+use Nvl\Media\Exceptions\MediaBatchReadException;
 use Nvl\Media\Relations\ExactMediaText;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Support\Owners\OwnerBatch;
 use Nvl\Support\Owners\OwnerIdentity;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 
-/** Reloads exact captured identities through canonical host and native owner scopes. */
+/** Reloads exact captured identities through canonical host scopes. */
 final readonly class MediaBatchOwnerAdmission
 {
-    /** Retain the registered ownership runtime. */
-    public function __construct(private OwnershipBoundary $boundary, private OwnershipResourceRegistry $resources, private MediaOwnershipParentResolver $parents) {}
-
     /** Canonically reload each concrete owner class once. */
     public function admit(OwnerBatch $input): OwnerBatch
     {
@@ -50,7 +44,7 @@ final readonly class MediaBatchOwnerAdmission
         $canonical = [];
         foreach ($input->identities() as $identity) {
             $canonical[] = $loaded[$identity->type][$identity->id]
-                ?? throw new OwnershipViolation('A Media batch owner is absent, deleted or outside the active host/owner scope.');
+                ?? throw (new ModelNotFoundException)->setModel($identity->model, [$identity->id]);
         }
 
         return OwnerBatch::fromModels($canonical);
@@ -69,16 +63,11 @@ final readonly class MediaBatchOwnerAdmission
             || $owner->getTable() !== $prototype->getTable()
             || $owner->getConnection() !== $media->getConnection()
             || $prototype->getConnection() !== $media->getConnection()) {
-            throw new OwnershipViolation('Media owners must retain their canonical table and package connection.');
-        }
-        if (MediaOwnership::active()) {
-            if ($this->resource($prototype) === null) {
-                $this->parents->resolve($owner);
-            }
+            throw new MediaBatchReadException('Media owners must retain their canonical table and package connection.');
         }
     }
 
-    /** Apply mandatory registered native ownership around retained host scopes.
+    /** Apply mandatory soft-delete protection around retained host scopes.
      * @template T of Model
      *
      * @param  Builder<T>  $query
@@ -91,31 +80,12 @@ final readonly class MediaBatchOwnerAdmission
         if (in_array(SoftDeletes::class, class_uses_recursive($owner), true) && method_exists($owner, 'getQualifiedDeletedAtColumn')) {
             $column = $owner->getQualifiedDeletedAtColumn();
             if (! is_string($column)) {
-                throw new OwnershipViolation('A canonical Media owner requires a valid soft-delete column.');
+                throw new MediaBatchReadException('A canonical Media owner requires a valid soft-delete column.');
             }
             $query->whereNull($column);
         }
-        if (MediaOwnership::active()) {
-            $resource = $this->resource($owner);
-
-            return $resource === null ? $this->parents->scopeAnchor($query) : $this->boundary->query($query, $resource);
-        }
 
         return $query;
-    }
-
-    /** Resolve the one current authority without enrolling legacy metadata in the new graph. */
-    private function resource(Model $model): ?string
-    {
-        foreach ($this->resources->all() as $definition) {
-            if ($definition->model === $model::class) {
-                return $definition->ownership->strategy === 'unscoped' && config('nvl-ownership.enabled') === true ? null : $definition->key;
-            }
-        }
-        if (config('nvl-ownership.enabled') === true) {
-            return null;
-        }
-        throw new OwnershipViolation('The Media host record has no canonical ownership resource.');
     }
 
     /** Keep caller OR clauses inside each mandatory owner guard without changing other query state.

@@ -28,8 +28,6 @@ use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Models\MediaImageVariation;
 use Nvl\Media\Models\MediaOwnerSlotOperation;
 use Nvl\Media\Models\MediaTranslation;
-use Nvl\Media\Ownership\MediaOwnership;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
 use Nvl\Media\Slots\MediaPlacement;
 use Nvl\Media\Slots\MediaSlot;
 use Nvl\Media\Support\MediaActors;
@@ -43,8 +41,6 @@ use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Events\DomainEventDispatcher;
 use Nvl\Support\Locales\LocaleCode;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 use Throwable;
 
 /**
@@ -58,10 +54,8 @@ final class MediaAttachments
         private readonly MediaAccessService $access,
         private readonly MediaVariationDispatcher $variationDispatcher,
         private readonly MediaMutationLock $mutationLock,
-        private readonly MediaOwnershipParentResolver $owners,
-        private readonly OwnershipBoundary $tenantBoundary,
+        private readonly MediaOwnerResolver $owners,
         private readonly DomainEventDispatcher $domainEvents,
-        private readonly OwnershipWriter $ownershipWriter,
         private readonly MediaBatchOwnerAdmission $removeOwners,
         private readonly MediaMutationLock $lock,
         private readonly MediaLibrary $deleteAction,
@@ -100,7 +94,6 @@ final class MediaAttachments
     ): MediaAssociation {
         $actor = MediaActors::assert($actor);
         $model = $this->owners->resolve($model);
-        MediaOwnership::assertAsset($media);
         if ($collection instanceof MediaPlacement) {
             if ($locale !== null || $order !== null || $metadata !== [] || $slot !== null) {
                 throw new InvalidArgumentException('Supply placement fields together on the Media placement.');
@@ -230,7 +223,6 @@ final class MediaAttachments
         bool $requirePublic = false,
     ): MediaAssociation {
         $actor = MediaActors::assert($actor);
-        $this->tenantBoundary->assertRecord($media, 'media.assets');
         $model = $this->owners->resolve($model);
         $morph_type = $model->getMorphClass();
         $morph_id = $model->getKey();
@@ -270,16 +262,7 @@ final class MediaAttachments
                 if (! $association->exists) {
                     $association->forceFill(['is_active' => true, 'replaced_at' => null]);
                 }
-                $association->forceFill($this->tenantBoundary->attributes('media.associations'));
-                if ($association->exists) {
-                    $association->save();
-                } else {
-                    $this->ownershipWriter->create(MediaAssociation::class, static function (array $attributes) use ($association): MediaAssociation {
-                        $association->forceFill($attributes)->save();
-
-                        return $association;
-                    });
-                }
+                $association->save();
 
                 $this->domainEvents->dispatch(MediaAttached::fromAssociation($association), $association->getConnection());
 
@@ -517,9 +500,6 @@ final class MediaAttachments
             MediaModelRegistry::newInstance()->getConnection()->transaction(function () use ($actor, $model, $mediaId, $collection, $beforeOrphanDelete): void {
                 $resolvedMedia = MediaModelRegistry::query()->lockForUpdate()->findOrFail($mediaId);
                 $owner = $this->owners->resolve($model, true);
-                if (! $owner instanceof HasNvlMedia) {
-                    throw new InvalidArgumentException('A canonical Media-capable owner is required.');
-                }
                 $this->access->authorize($actor, MediaAbility::Associate, $resolvedMedia, $owner);
 
                 $this->lifecycleserviceRemoveResolvedFromModel($actor, $owner, $resolvedMedia, $collection, $beforeOrphanDelete);

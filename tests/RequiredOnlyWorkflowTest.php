@@ -114,7 +114,7 @@ it('uploads reads and deletes private Media with only required package providers
     );
     $path = $media->buildPath();
 
-    expect(app()->getLoadedProviders())->not->toHaveKeys(['Nvl\\Filterable\\Providers\\FilterableServiceProvider', 'Nvl\\Ownership\\Providers\\OwnershipServiceProvider']);
+    expect(app()->getLoadedProviders())->not->toHaveKeys(['Nvl\\Filterable\\Providers\\FilterableServiceProvider']);
     expect(app(MediaReader::class)->get(SystemActor::Background, $media->id)->id)->toBe($media->id)
         ->and(Storage::disk('local')->get($path))->toBe('Required dependencies only.')
         ->and($media->is_public)->toBeFalse();

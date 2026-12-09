@@ -24,28 +24,21 @@ use Nvl\Media\Enums\MediaDeliveryMode;
 use Nvl\Media\Enums\MediaLifecycleStatus;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Enums\MediaVisibility;
-use Nvl\Media\Models\Concerns\GuardsTenantOwnership;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Media\Services\MediaPathResolver;
 use Nvl\Media\Services\MediaUrlResolver;
 use Nvl\Media\Support\MediaAssetUrl;
 use Nvl\Support\Config\PackageStorage;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 use Nvl\Translatable\Contracts\TranslatableModel;
 use Nvl\Translatable\Enums\TranslationMutationPolicy;
 use Nvl\Translatable\RelatedTranslationDefinition;
 use Nvl\Translatable\Translatable;
 
 /**
- * @property-read string|null $owner_scope_key Technical immutable partition.
- * @property-read string|null $owner_reference Captured scalar reference on operational roots.
- *
  * Media: represents a stored file with variations, translations, and polymorphic associations.
+ *
  * @property string $id
- * @property string|null $tenant_id Canonical tenant UUID when tenant-owned.
- * @property string|null $ownership_key Mixed catalog partition identity.
  * @property string $filename
  * @property string $hash
  * @property string $extension
@@ -70,10 +63,6 @@ use Nvl\Translatable\Translatable;
  * @property string|null $upload_session_id
  * @property string|null $failure_code
  * @property string|null $storage_path Canonical persisted original object path, updated atomically by lifecycle operations.
- * @property string|null $catalog_import_key Tenant-local catalog import idempotency UUID.
- * @property string|null $catalog_source_id Immutable platform source UUID provenance.
- * @property int|null $catalog_source_revision Immutable source revision provenance.
- * @property string|null $catalog_source_digest Immutable source digest provenance.
  * @property array<string, mixed>|null $failure_context
  * @property Carbon|null $available_at
  * @property Carbon|null $quarantined_at
@@ -103,23 +92,14 @@ use Nvl\Translatable\Translatable;
  * @nvl-consumer-read updated_at
  * @nvl-consumer-read deleted_at
  */
-class Media extends Model implements Ownable, TranslatableModel
+class Media extends Model implements TranslatableModel
 {
-    use GuardsTenantOwnership;
-
     /** @use HasFactory<MediaFactory> */
     use HasFactory;
 
-    use HasOwnership;
     use HasUuids;
     use SoftDeletes;
     use Translatable;
-
-    /** Explicit consumer capability for central source assets that may be copied. */
-    public static function allowsCentralCatalog(): bool
-    {
-        return false;
-    }
 
     public const string TABLE = MediaTables::Media;
 
@@ -173,7 +153,6 @@ class Media extends Model implements Ownable, TranslatableModel
             foreignKey: 'media_id',
             fields: ['title', 'alt', 'caption', 'description'],
             mutationPolicy: TranslationMutationPolicy::OwningServiceOnly,
-            ownershipResource: static::ownershipDefinition()->strategy === 'unscoped' ? null : 'media.assets',
         );
     }
 
@@ -209,7 +188,6 @@ class Media extends Model implements Ownable, TranslatableModel
             'metadata' => 'array',
             'variation_definitions' => 'array',
             'failure_context' => 'array',
-            'catalog_source_revision' => 'integer',
             'available_at' => 'datetime',
             'quarantined_at' => 'datetime',
             'created_at' => 'datetime',

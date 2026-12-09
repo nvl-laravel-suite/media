@@ -18,7 +18,6 @@ use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Models\MediaImageVariation;
 use Nvl\Media\Models\MediaTranslation;
-use Nvl\Media\Ownership\MediaDeliveryGuard;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaAssetUrl;
 use Nvl\Media\Support\MediaBatchOwnerAdmission;
@@ -26,7 +25,6 @@ use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Contracts\LocaleCatalog;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Nvl\Translatable\Services\TranslationResolver;
 use stdClass;
 
@@ -42,11 +40,9 @@ final readonly class OwnerMediaReader
         private MediaBatchOwnerAdmission $owners,
         private MediaBatchQueryBuilder $queries,
         private MediaBatchAuthorization $policy,
-        private OwnershipBoundary $boundary,
         private MediaLocaleResolver $locales,
         private LocaleCatalog $catalog,
         private TranslationResolver $translations,
-        private MediaDeliveryGuard $delivery,
         private MediaUrlResolver $urls,
         private MediaFileExistence $files,
     ) {}
@@ -100,8 +96,8 @@ final readonly class OwnerMediaReader
         }
         $rows = (clone $query)->orderBy('order')->orderBy('id')->forPage($page, $perPage)->get();
         $assets = $this->queries->assets($batch, $actor, $this->policy)->whereKey($rows->pluck('media_id')->unique()->all())->limit($perPage)->get()->keyBy('id');
-        $localized = $this->boundary->query(MediaTranslation::query(), 'media.translations')->whereIn('media_id', $assets->modelKeys())->whereIn('locale', $chain)->limit($perPage * count($chain))->get()->groupBy('media_id');
-        $variants = $labels === [] ? new Collection : $this->boundary->query(MediaImageVariation::query(), 'media.variations')->whereIn('media_id', $assets->modelKeys())->whereIn('label', $labels)->limit($perPage * count($labels))->get();
+        $localized = MediaTranslation::query()->whereIn('media_id', $assets->modelKeys())->whereIn('locale', $chain)->limit($perPage * count($chain))->get()->groupBy('media_id');
+        $variants = $labels === [] ? new Collection : MediaImageVariation::query()->whereIn('media_id', $assets->modelKeys())->whereIn('label', $labels)->limit($perPage * count($labels))->get();
         $byAsset = $variants->groupBy('media_id');
         foreach ($assets as $asset) {
             $asset->setRelation('imageVariations', $byAsset->get($asset->id, new Collection));
@@ -110,7 +106,11 @@ final readonly class OwnerMediaReader
             }
         }
         $variationUrls = [];
-        $publicUrls = $this->delivery->publicUrls(array_values($assets->all()), function (Media $asset) use ($labels, &$variationUrls): string {
+        $publicUrls = [];
+        foreach ($assets as $asset) {
+            if (! $asset->is_public) {
+                continue;
+            }
             $variationUrls[$asset->id] = array_fill_keys($labels, null);
             foreach ($labels as $label) {
                 $variation = $asset->getVariation($label);
@@ -120,9 +120,8 @@ final readonly class OwnerMediaReader
                     $variationUrls[$asset->id][$label] = $this->urls->publicUrl($asset, ['v' => $label]);
                 }
             }
-
-            return $this->urls->publicUrl($asset);
-        });
+            $publicUrls[$asset->id] = $this->urls->publicUrl($asset);
+        }
         $items = [];
         foreach ($rows as $row) {
             $asset = $assets->get($row->media_id);

@@ -13,7 +13,6 @@ use Nvl\Media\Enums\MediaLifecycleStatus;
 use Nvl\Media\Enums\MediaVisibility;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaImageVariation;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Services\MediaDeliveryPolicy;
 use Nvl\Media\Services\MediaFileExistence;
 use RuntimeException;
@@ -74,7 +73,6 @@ final class MediaAssetUrl
         ?Closure $temporaryUrl = null,
         ?MediaDeliveryMode $mode = null,
     ): string {
-        MediaOwnership::assertVariationOwner($variation);
         /** @var Media $media */
         $media = $variation->media;
         self::assertAvailable($media);
@@ -222,7 +220,6 @@ final class MediaAssetUrl
             'owner' => (string) $resolvedOwner,
             'media' => $media->id,
             'revision' => $media->revision,
-            ...(config('nvl-ownership.enabled') === true && MediaOwnership::active() ? ['scope' => MediaOwnership::privateCapabilityKey()] : []),
             ...$normalized,
         ];
         $routeName = MediaConfiguration::string(
@@ -234,9 +231,6 @@ final class MediaAssetUrl
         try {
             return URL::temporarySignedRoute($routeName, $expiration, $payload);
         } catch (Throwable $routeException) {
-            if (config('nvl-ownership.enabled') === true && MediaOwnership::active()) {
-                throw new RuntimeException('Owned private Media requires its scoped signed application route.', previous: $routeException);
-            }
             throw new RuntimeException('The signed media application route is unavailable; no storage fallback is permitted.', previous: $routeException);
         }
     }
@@ -258,9 +252,6 @@ final class MediaAssetUrl
         $policy = new MediaDeliveryPolicy;
         $policy->mode($media->disk, $media->visibility, MediaDeliveryMode::TemporaryStorage);
         $policy->assertExpiration($media->disk, $expiration);
-        if (! $media->is_public && MediaOwnership::active()) {
-            throw new RuntimeException('Owned private Media requires its scoped signed application route.');
-        }
         self::assertRequestedVariation($media, $variation);
         $path = self::pathForVariationOrOriginal($media, $variation);
 
@@ -505,9 +496,6 @@ final class MediaAssetUrl
             return null;
         }
 
-        MediaOwnership::assertVariationOwner($variation);
-        MediaOwnership::assertVariation($variation, $media);
-
         return $variation;
     }
 
@@ -547,7 +535,6 @@ final class MediaAssetUrl
      */
     private static function assertAvailable(Media $media): void
     {
-        MediaOwnership::assertAsset($media);
         if (! $media->isAvailable()) {
             throw new RuntimeException("Media [{$media->id}] is not available for delivery.");
         }

@@ -16,12 +16,6 @@ use Nvl\Media\Services\S3MultipartUploadGateway;
 /** Complete runtime defaults; publication sections are declared in ../resources/config/sections.json. */
 return [
     'models' => ['media' => Media::class],
-    'catalog' => [
-        // Only reviewed user-facing scalars cross from the platform catalog.
-        'metadata_keys' => ['alt', 'attribution', 'caption', 'copyright', 'description', 'title'],
-        'max_tags' => 25,
-        'max_tag_length' => 100,
-    ],
 
     /*
     |--------------------------------------------------------------------------

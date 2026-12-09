@@ -19,8 +19,6 @@ use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaVariationFileNamer;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Logging\PackageLogger;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
 use Throwable;
 
 /**
@@ -41,8 +39,6 @@ final class MediaVariations
         private readonly MediaPathResolver $pathResolver,
         private readonly MediaTemporaryFileRegistry $temporaryFiles,
         private readonly PackageLogger $packageLogger,
-        private readonly OwnershipWriter $ownershipWriter,
-        private readonly OwnershipBoundary $tenantBoundary,
     ) {}
 
     /**
@@ -203,9 +199,6 @@ final class MediaVariations
                                 'media_id' => $lockedMedia->id,
                                 'label' => $definition->name,
                             ]);
-                            if (! $variation->exists) {
-                                $variation->forceFill($this->tenantBoundary->attributes('media.variations'));
-                            }
                             $variation->forceFill([
                                 'storage_path' => $newVariationPath,
                                 'width' => $result['width'],
@@ -219,16 +212,7 @@ final class MediaVariations
                                     ? $existing->attempts + 1
                                     : 1,
                                 'failure_context' => null,
-                            ]);
-                            if ($variation->exists) {
-                                $variation->save();
-                            } else {
-                                $this->ownershipWriter->create(MediaImageVariation::class, static function (array $attributes) use ($variation): MediaImageVariation {
-                                    $variation->forceFill($attributes)->save();
-
-                                    return $variation;
-                                });
-                            }
+                            ])->save();
 
                             $lockedMedia->forceFill([
                                 'status' => MediaLifecycleStatus::Available,

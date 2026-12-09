@@ -16,15 +16,11 @@ use Nvl\Media\MediaRegistration;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Models\MediaTranslation;
-use Nvl\Media\Ownership\MediaDeliveryGuard;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaBatchOwnerAdmission;
 use Nvl\Support\Contracts\LocaleCatalog;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Translatable\Services\TranslationResolver;
 use stdClass;
 
@@ -43,10 +39,7 @@ final readonly class MediaOwnerBatchReader
         private MediaLocaleResolver $locales,
         private LocaleCatalog $catalog,
         private TranslationResolver $translations,
-        private OwnershipBoundary $boundary,
         private MediaUrlResolver $urls,
-        private OwnershipResourceRegistry $ownershipResources,
-        private MediaDeliveryGuard $delivery,
     ) {}
 
     /** Return at most 20,000 association items and ten locale rows per asset.
@@ -81,11 +74,16 @@ final readonly class MediaOwnerBatchReader
             $ids = $rows->pluck('media_id')->unique()->all();
             $assets = $this->queries->assets($batch, $actor, $this->policy)->whereKey($ids)
                 ->select($this->assetColumns())->limit(20000)->get()->keyBy('id');
-            $translated = $this->boundary->query(MediaTranslation::query()->withoutEagerLoads(), 'media.translations')
+            $translated = MediaTranslation::query()->withoutEagerLoads()
                 ->whereIn('media_id', $assets->modelKeys())->whereIn('locale', $chain)
                 ->select(['id', 'media_id', 'locale', 'title', 'alt', 'caption'])->limit($assets->count() * count($chain))->get()->groupBy('media_id');
         }
-        $publicUrls = $this->delivery->publicUrls(array_values($assets->all()), fn (Media $asset): string => $this->urls->publicUrl($asset, []));
+        $publicUrls = [];
+        foreach ($assets as $asset) {
+            if ($asset->is_public) {
+                $publicUrls[$asset->id] = $this->urls->publicUrl($asset, []);
+            }
+        }
         $values = [];
         foreach ($batch->identities() as $identity) {
             $named = new stdClass;
@@ -141,20 +139,12 @@ final readonly class MediaOwnerBatchReader
         return array_values($names);
     }
 
-    /** Select original storage facts after the canonical boundary verifies the active schema.
+    /** Select original storage facts for bounded projection.
      * @return list<string>
      */
     private function assetColumns(): array
     {
         $columns = ['id', 'mime_type', 'size', 'is_public', 'visibility', 'status', 'disk', 'folder', 'hash'];
-        if (MediaOwnership::active()) {
-            $columns[] = 'storage_path';
-        }
-
-        if (config('nvl-ownership.enabled') === true && MediaOwnership::active()) {
-            $definition = $this->ownershipResources->get('media.assets')->ownership;
-            $columns = [...$columns, 'owner_scope_key', 'revision', ...($definition->foreignKey === null ? [] : [$definition->foreignKey])];
-        }
 
         return array_map((MediaModelRegistry::newInstance())->qualifyColumn(...), $columns);
     }

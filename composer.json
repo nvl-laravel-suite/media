@@ -23,8 +23,8 @@
         "laravel/framework": "^13.0",
         "league/flysystem": "^3.25",
         "nesbot/carbon": "^2.72 || ^3.0",
-        "nvl/core": "^7.3.0",
-        "nvl/translatable": "^7.0",
+        "nvl/core": "^8.0",
+        "nvl/translatable": "^8.0",
         "php": "^8.4",
         "spatie/image": "^3.0",
         "symfony/http-foundation": "^7.4.19 || ^8.1.7"
@@ -38,8 +38,7 @@
         "laravel/pint": "^1.27",
         "league/flysystem-aws-s3-v3": "^3.0",
         "mockery/mockery": "^1.6",
-        "nvl/filterable": "^7.0",
-        "nvl/ownership": "^7.0",
+        "nvl/filterable": "^8.0",
         "orchestra/testbench": "^11.0",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0",
@@ -80,7 +79,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "7.x-dev"
+            "dev-main": "8.x-dev"
         },
         "laravel": {
             "providers": [
@@ -122,13 +121,11 @@
     "prefer-stable": true,
     "suggest": {
         "aws/aws-sdk-php": "Built-in S3 uploads and multipart storage: composer require league/flysystem-aws-s3-v3:^3.0 aws/aws-sdk-php:^3.322.9 --with-all-dependencies.",
-        "league/flysystem-aws-s3-v3": "Built-in S3 uploads and multipart storage: composer require league/flysystem-aws-s3-v3:^3.0 aws/aws-sdk-php:^3.322.9 --with-all-dependencies.",
-        "nvl/ownership": "Adds optional model-declared ownership, isolation, adoption and captured worker contexts."
+        "league/flysystem-aws-s3-v3": "Built-in S3 uploads and multipart storage: composer require league/flysystem-aws-s3-v3:^3.0 aws/aws-sdk-php:^3.322.9 --with-all-dependencies."
     },
     "conflict": {
         "aws/aws-sdk-php": "<3.322.9 || >=4.0",
         "league/flysystem-aws-s3-v3": "<3.0 || >=4.0",
-        "nvl/ownership": "<7.0 || >=8.0",
         "spatie/image-optimizer": "<1.7.3"
     },
     "homepage": "https://github.com/nvl-laravel-suite/media",

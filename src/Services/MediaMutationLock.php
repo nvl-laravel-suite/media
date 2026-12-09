@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Cache;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Config\PackageOptions;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Throwable;
 
 /**
@@ -32,7 +31,6 @@ final class MediaMutationLock
      */
     public function __construct(
         private readonly MediaTransactionRollbackRegistry $rollbackCallbacks,
-        private readonly OwnershipBoundary $tenantBoundary,
     ) {}
 
     /**
@@ -180,7 +178,7 @@ final class MediaMutationLock
      */
     private function lockKey(string $mediaId): string
     {
-        return 'nvl:media:mutation:'.hash('sha256', $this->tenantBoundary->key('media.assets', $mediaId));
+        return 'nvl:media:mutation:'.hash('sha256', $mediaId);
     }
 
     /**

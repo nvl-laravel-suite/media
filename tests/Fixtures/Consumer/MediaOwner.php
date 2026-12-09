@@ -249,9 +249,6 @@ final class MediaOwner
      */
     public function all(string $collection = 'default', array|callable $filters = []): Collection
     {
-        $interactions = $this->interactions();
-        $interactions->assertTenantAccess($this->owner);
-
         if ($this->owner->relationLoaded('nvlMediaAssociations')) {
             $media = $this->mediaFromAssociations($this->owner->getRelation('nvlMediaAssociations'), $collection);
         } elseif ($this->owner->relationLoaded('media') && $this->owner instanceof HasMedia) {
@@ -262,10 +259,6 @@ final class MediaOwner
             $media = $this->mediaCollectionFromRelation($this->query()
                 ->wherePivot('collection', $collection)
                 ->get());
-        }
-
-        foreach ($media as $item) {
-            $interactions->assertTenantAccess($this->owner, $item);
         }
 
         if (empty($filters)) {
@@ -318,8 +311,6 @@ final class MediaOwner
      */
     public function has(string $collection = 'default', array|callable $filters = []): bool
     {
-        $this->interactions()->assertTenantAccess($this->owner);
-
         if (empty($filters) && ($this->owner->relationLoaded('nvlMediaAssociations') || ($this->owner->relationLoaded('media') && $this->owner instanceof HasMedia))) {
             return $this->all($collection)->isNotEmpty();
         }

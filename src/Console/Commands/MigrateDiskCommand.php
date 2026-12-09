@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaImageVariation;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Services\MediaDeliveryPolicy;
 use Nvl\Media\Services\MediaDiskGateway;
 use Nvl\Media\Services\MediaDiskGuard;
@@ -503,7 +502,7 @@ class MigrateDiskCommand extends Command
             if (MediaPathResolver::rootFolder($from) !== MediaPathResolver::rootFolder($to)) {
                 foreach ($locked as $media) {
                     $paths = $this->pathsForMedia($media, $to);
-                    if (MediaOwnership::active()) {
+                    if (is_string($media->storage_path) && $media->storage_path !== '') {
                         $model->newQuery()->withTrashed()->whereKey($media->id)->update(['storage_path' => $paths[$media->buildPath()]]);
                     }
                     foreach ($media->imageVariations as $variation) {

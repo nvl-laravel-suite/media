@@ -23,20 +23,10 @@ final class MediaTables
 
     public const string OwnerSlotOperations = 'nvl_media_owner_slot_operations';
 
-    public const string OwnerGrants = 'nvl_media_tenant_grants';
-
-    public const string OwnerGrantLocks = 'nvl_media_owner_grant_locks';
-
     /** Return one configured logical or historical package table. */
     public static function get(string $key): string
     {
         return PackageStorage::resolveTable('media', $key);
-    }
-
-    /** Resolve the concrete owner catalog serialization ledger. */
-    public static function ownerGrantLocks(): string
-    {
-        return self::get(self::OwnerGrantLocks);
     }
 
     private function __construct() {}

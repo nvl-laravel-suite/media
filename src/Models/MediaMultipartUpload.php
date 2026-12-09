@@ -11,20 +11,13 @@ use Illuminate\Support\Carbon;
 use Nvl\Media\Definitions\Tables\MediaTables;
 use Nvl\Media\Enums\MediaMultipartStatus;
 use Nvl\Media\Enums\MediaVisibility;
-use Nvl\Media\Models\Concerns\GuardsTenantOwnership;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
- * @property-read string|null $owner_scope_key Technical immutable partition.
- * @property-read string|null $owner_reference Captured scalar reference on operational roots.
- *
  * Server-authoritative multipart upload state.
+ *
  * @property string $id
- * @property string|null $tenant_id Canonical tenant UUID.
- * @property string|null $ownership_key Operational ownership partition when platform-owned.
  * @property array<string, mixed>|null $provider_state
  * @property string $disk
  * @property string $object_key
@@ -52,10 +45,8 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-final class MediaMultipartUpload extends Model implements Ownable
+final class MediaMultipartUpload extends Model
 {
-    use GuardsTenantOwnership;
-    use HasOwnership;
     use HasUuids;
 
     public const string TABLE = MediaTables::MultipartUploads;

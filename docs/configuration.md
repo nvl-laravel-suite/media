@@ -68,16 +68,6 @@ Role names are empty by default so an installation cannot silently elevate an ex
 
 Choose one migration owner. Keep this `true` for automatic package migrations, or publish `nvl-media-migrations` and set it to `false` before running the host-owned copies. Review populated schemas and duplicate migration names before `php artisan migrate`; do not run both sources.
 
-## Catalog copies
-
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `nvl-media.catalog.metadata_keys` | reviewed presentation/provenance key list | Scalar metadata allowed to cross from a granted central asset into an owner copy |
-| `nvl-media.catalog.max_tags` | `25` | Maximum projected catalog tags |
-| `nvl-media.catalog.max_tag_length` | `100` | Maximum characters in each projected tag |
-
-Catalog metadata and tags are projected through these bounds rather than copied verbatim. Use `MediaOwnerCatalog` with native owner admission and explicit `MediaCatalogAccess` grants. Imports create a private, independently verified copy on the source disk, so that disk must admit Private visibility; no destination disk is selected implicitly. A public-only CDN source cannot hold this copy. Staging and persistence recheck the policy; discard remains available after the policy is disabled.
-
 ## Owner-slot operation identity
 
 The owner-slot mutation ledger is package workflow infrastructure. Consumers do

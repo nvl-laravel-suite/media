@@ -8,12 +8,12 @@ Read [installation](installation.md) for exact providers, tags and migration cho
 | --- | --- | --- |
 | Upload and replace bytes | `Nvl\Media\Services\MediaUploader` | Explicit actor, physical disk, canonical owner, registered slot and file name |
 | Associate/reuse/sync/clear media or slots | `MediaAttachments` | Owner admission, association policy, slot/cardinality, revision/lifecycle constraints |
-| Authorized single/bulk/query reads and usages | `MediaReader` | Actor SQL visibility and native Ownership; use bounded batch APIs on list pages |
+| Authorized single/bulk/query reads and usages | `MediaReader` | Actor SQL visibility; use bounded batch APIs on list pages |
 | Rename, metadata, relocate, delete | `MediaLibrary` | Privacy changes require verified relocation; keep transactional file effects |
 | Multipart | `MediaMultipart` | Durable session/part identity, actor ownership, size/checksum and cleanup policy |
 | Image conversions | `MediaVariations` | Registered bounded definitions, revision and source byte identity |
 | Scanner completion | `MediaScan` | Attested provider/source identity; a caller cannot mark arbitrary bytes safe |
-| File import and foreign-source ownership | `MediaImport`, `MediaOwnerCatalog` | Allowed sources, explicit policies and canonical owner grants |
+| File import | `MediaImport` | Allowed sources and explicit host policies |
 | URL issuance | `MediaUrlResolver`, `MediaDeliveryPolicy` | Per-disk visibility/mode allowlists and actual Download authorization |
 | Server-side byte resolution | `MediaAssetService` | Consumer authenticates/signature-checks; do not expose returned disk/path |
 | Health/recovery | `MediaDoctor` and declared Artisan commands | Inspect real storage, queues and cleanup journals; never fake delivery readiness |

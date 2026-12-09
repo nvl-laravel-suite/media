@@ -9,8 +9,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Media\Contracts\HasNvlMedia`
 - `Nvl\Media\Contracts\MediaAuthorization`
 - `Nvl\Media\Contracts\MediaBatchAuthorization`
-- `Nvl\Media\Contracts\MediaCatalogAccess`
-- `Nvl\Media\Contracts\MediaCatalogImport`
 - `Nvl\Media\Contracts\MediaContentScanner`
 - `Nvl\Media\Contracts\MediaHostResolver`
 - `Nvl\Media\Contracts\MediaSearchDriver`
@@ -33,7 +31,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Media\Enums\MediaVisibility`
 - `Nvl\Media\Enums\MimeType`
 - `Nvl\Media\Events\MediaAttached`
-- `Nvl\Media\Events\MediaCatalogGrantAudited`
 - `Nvl\Media\Events\MediaDetached`
 - `Nvl\Media\Events\MediaMutated`
 - `Nvl\Media\Events\MediaUploaded`
@@ -50,9 +47,7 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Media\Models\Media`
 - `Nvl\Media\Models\MediaAssociation`
 - `Nvl\Media\Models\MediaImageVariation`
-- `Nvl\Media\Models\MediaOwnerGrant`
 - `Nvl\Media\Models\MediaTranslation`
-- `Nvl\Media\Ownership\MediaOwnerCatalog`
 - `Nvl\Media\Services\MediaAssetService`
 - `Nvl\Media\Services\MediaAttachments`
 - `Nvl\Media\Services\MediaDeliveryPolicy`
@@ -100,30 +95,6 @@ resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaAssoc
 public abstract function scopeMedia(Illuminate\Database\Eloquent\Builder $query, Nvl\Support\Owners\OwnerBatch $batch, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): void
 @param Builder<Media> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\Media> $query
-```
-
-## Nvl\Media\Contracts\MediaCatalogAccess
-
-```text
-interface Nvl\Media\Contracts\MediaCatalogAccess
-public abstract function assertCanGrant(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $sourceId, int $revision): void
-public abstract function assertCanRevoke(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId): void
-```
-
-## Nvl\Media\Contracts\MediaCatalogImport
-
-```text
-interface Nvl\Media\Contracts\MediaCatalogImport
-public abstract function discard(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $file): void
-@param array{operationId: string, disk: string, storagePath: string, digest: string, size: int, ownerScopeKey: string} $file
-public abstract function inspect(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId): array
-@return array{grantId: string, grantRevision: int, sourceId: string, sourceRevision: int, sourceDigest: string, disk: string, storagePath: string, filename: string, extension: string, mimeType: string, size: int, metadata: array<string, mixed>, tags: list<string>, translations: array<string, array<string, (string | null)>>}
-public abstract function persist(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $source, array $file, string $idempotencyKey): Nvl\Media\Models\Media
-@param array{grantId: string, grantRevision: int, sourceId: string, sourceRevision: int, sourceDigest: string, disk: string, storagePath: string, filename: string, extension: string, mimeType: string, size: int, metadata: array<string, mixed>, tags: list<string>, translations: array<string, array<string, (string | null)>>} $source
-@param array{operationId: string, disk: string, storagePath: string, digest: string, size: int, ownerScopeKey: string} $file
-public abstract function stage(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $source): array
-@param array{grantId: string, grantRevision: int, sourceId: string, sourceRevision: int, sourceDigest: string, disk: string, storagePath: string, filename: string, extension: string, mimeType: string, size: int, metadata: array<string, mixed>, tags: list<string>, translations: array<string, array<string, (string | null)>>} $source
-@return array{operationId: string, disk: string, storagePath: string, digest: string, size: int, ownerScopeKey: string}
 ```
 
 ## Nvl\Media\Contracts\MediaContentScanner
@@ -606,7 +577,7 @@ public static function tryFrom(string|int $value): ?static
 ## Nvl\Media\Events\MediaAttached
 
 ```text
-final readonly class Nvl\Media\Events\MediaAttached implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Media\Events\MediaAttached implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $mediaId, array $association, int $schemaVersion=1): mixed
 @param string $mediaId
 @param array{media_id: string, associable_type: string, associable_id: string, collection: string, locale: (string | null)} $association
@@ -615,7 +586,6 @@ public static function fromAssociation(Nvl\Media\Models\MediaAssociation $associ
 resolved @param Nvl\Media\Models\MediaAssociation $association
 @return self
 resolved @return Nvl\Media\Events\MediaAttached
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $association
 @param array{media_id: string, associable_type: string, associable_id: string, collection: string, locale: (string | null)} $association
@@ -624,30 +594,13 @@ public readonly string $mediaId
 public readonly int $schemaVersion
 ```
 
-## Nvl\Media\Events\MediaCatalogGrantAudited
-
-```text
-final readonly class Nvl\Media\Events\MediaCatalogGrantAudited implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
-public function __construct(string $operation, string $grantId, string $ownerScopeKey, string $mediaId, int $sourceRevision, int $grantRevision, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
-public function schemaVersion(): int
-public readonly string $grantId
-public readonly int $grantRevision
-public readonly string $mediaId
-public readonly string $operation
-public readonly string $ownerScopeKey
-public readonly int $schemaVersion
-public readonly int $sourceRevision
-```
-
 ## Nvl\Media\Events\MediaDetached
 
 ```text
-final readonly class Nvl\Media\Events\MediaDetached implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Media\Events\MediaDetached implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $mediaId, array $affectedAssociations, int $schemaVersion=1): mixed
 @param string $mediaId
 @param array<int, array{media_id: string, associable_type: string, associable_id: string, collection: string, locale: (string | null)}> $affectedAssociations
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $affectedAssociations
 @param array<int, array{media_id: string, associable_type: string, associable_id: string, collection: string, locale: (string | null)}> $affectedAssociations
@@ -659,12 +612,11 @@ public readonly int $schemaVersion
 ## Nvl\Media\Events\MediaMutated
 
 ```text
-final readonly class Nvl\Media\Events\MediaMutated implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final readonly class Nvl\Media\Events\MediaMutated implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $mediaId, string $mutation, array $affectedAssociations=[], int $schemaVersion=1): mixed
 @param string $mediaId
 @param string $mutation
 @param array<int, array{media_id: string, associable_type: string, associable_id: string, collection: string, locale: (string | null)}> $affectedAssociations
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $affectedAssociations
 @param array<int, array{media_id: string, associable_type: string, associable_id: string, collection: string, locale: (string | null)}> $affectedAssociations
@@ -678,9 +630,8 @@ public readonly int $schemaVersion
 ## Nvl\Media\Events\MediaUploaded
 
 ```text
-final class Nvl\Media\Events\MediaUploaded implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Media\Events\MediaUploaded implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $mediaId, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly string $mediaId
 public readonly int $schemaVersion
@@ -851,9 +802,8 @@ resolved @return Illuminate\Support\Collection<string, Nvl\Media\Slots\MediaSlot
 ## Nvl\Media\Models\Media
 
 ```text
-class Nvl\Media\Models\Media extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable, Nvl\Translatable\Contracts\TranslatableModel
+class Nvl\Media\Models\Media extends Illuminate\Database\Eloquent\Model implements Nvl\Translatable\Contracts\TranslatableModel
 public const string TABLE=\Nvl\Media\Definitions\Tables\MediaTables::Media
-public static function allowsCentralCatalog(): bool
 public function associations(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<MediaAssociation, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Media\Models\MediaAssociation, $this>
@@ -864,12 +814,7 @@ public function buildPublicUrl(array $parameters=[], ?Nvl\Media\Enums\MediaDeliv
 @param array<string, (scalar | null)> $parameters
 public function buildUrl(array $parameters=[], ?Nvl\Media\Enums\MediaDeliveryMode $mode=null): string
 @param array<string, (scalar | null)> $parameters
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
 public function fileExistsOnDisk(): bool
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getAllTranslations(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, Model>
 resolved @return Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Model>
@@ -910,13 +855,6 @@ public function isVideo(): bool
 public function newEloquentBuilder(mixed $query): Nvl\Media\Builders\MediaBuilder
 @param QueryBuilder $query
 resolved @param Illuminate\Database\Query\Builder $query
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\Media>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
 public function resolveRouteBinding(mixed $value, mixed $field=null): ?Nvl\Media\Models\Media
 @param mixed $value
 @param (string | null) $field
@@ -924,8 +862,6 @@ public function resolveTranslation(string $field, ?string $locale=null): Nvl\Tra
 public static function rootFolder(?string $disk=null): string
 @param (string | null) $disk
 @return string
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeAvailable(Illuminate\Database\Eloquent\Builder $query): void
 @param Builder<static> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\Media> $query
@@ -1016,10 +952,6 @@ resolved @method static Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\Me
 resolved @property-read Illuminate\Database\Eloquent\Collection<int, Nvl\Media\Models\MediaAssociation> $associations
 @property (Carbon | null) $available_at
 resolved @property (Illuminate\Support\Carbon | null) $available_at
-@property (string | null) $catalog_import_key
-@property (string | null) $catalog_source_digest
-@property (string | null) $catalog_source_id
-@property (int | null) $catalog_source_revision
 @property (Carbon | null) $created_at
 resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property (Carbon | null) $deleted_at
@@ -1040,9 +972,6 @@ resolved @property-read Illuminate\Database\Eloquent\Collection<int, Nvl\Media\M
 @property bool $is_public
 @property (array<string, mixed> | null) $metadata
 @property string $mime_type
-@property-read (string | null) $owner_reference
-@property-read (string | null) $owner_scope_key
-@property (string | null) $ownership_key
 @property (Carbon | null) $quarantined_at
 resolved @property (Illuminate\Support\Carbon | null) $quarantined_at
 @property int $revision
@@ -1051,7 +980,6 @@ resolved @property (Illuminate\Support\Carbon | null) $quarantined_at
 resolved @property Nvl\Media\Enums\MediaLifecycleStatus $status
 @property (string | null) $storage_path
 @property (array<int, string> | null) $tags
-@property (string | null) $tenant_id
 @property-read EloquentCollection<int, MediaTranslation> $translations
 resolved @property-read Illuminate\Database\Eloquent\Collection<int, Nvl\Media\Models\MediaTranslation> $translations
 @property MediaType $type
@@ -1070,30 +998,16 @@ resolved @property Nvl\Media\Enums\MediaVisibility $visibility
 ## Nvl\Media\Models\MediaAssociation
 
 ```text
-class Nvl\Media\Models\MediaAssociation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Media\Models\MediaAssociation extends Illuminate\Database\Eloquent\Model
 public const string TABLE=\Nvl\Media\Definitions\Tables\MediaTables::Associations
 public function associable(): Illuminate\Database\Eloquent\Relations\MorphTo
 @return MorphTo<Model, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
 public function media(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Media, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Media\Models\Media, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaAssociation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeForCollection(Illuminate\Database\Eloquent\Builder $query, string $collection): void
 @param Builder<static> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaAssociation> $query
@@ -1114,12 +1028,8 @@ resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property string $media_id
 @property (array<string, mixed> | null) $metadata
 @property int $order
-@property-read (string | null) $owner_reference
-@property-read (string | null) $owner_scope_key
-@property (string | null) $ownership_key
 @property (Carbon | null) $replaced_at
 resolved @property (Illuminate\Support\Carbon | null) $replaced_at
-@property (string | null) $tenant_id
 @property (Carbon | null) $updated_at
 resolved @property (Illuminate\Support\Carbon | null) $updated_at
 ```
@@ -1127,13 +1037,8 @@ resolved @property (Illuminate\Support\Carbon | null) $updated_at
 ## Nvl\Media\Models\MediaImageVariation
 
 ```text
-class Nvl\Media\Models\MediaImageVariation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Media\Models\MediaImageVariation extends Illuminate\Database\Eloquent\Model
 public const string TABLE=\Nvl\Media\Definitions\Tables\MediaTables::ImageVariations
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getFilename(): string
 public function getMimeType(): string
@@ -1143,15 +1048,6 @@ public function getUrl(): string
 public function media(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Media, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Media\Models\Media, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaImageVariation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property int $attempts
 @property (Carbon | null) $created_at
 resolved @property (Illuminate\Support\Carbon | null) $created_at
@@ -1161,84 +1057,26 @@ resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property string $id
 @property string $label
 @property string $media_id
-@property-read (string | null) $owner_reference
-@property-read (string | null) $owner_scope_key
-@property (string | null) $ownership_key
 @property int $quality
 @property int $size
 @property int $source_revision
 @property string $status
 @property (string | null) $storage_path
-@property (string | null) $tenant_id
 @property (Carbon | null) $updated_at
 resolved @property (Illuminate\Support\Carbon | null) $updated_at
 @property int $width
 ```
 
-## Nvl\Media\Models\MediaOwnerGrant
-
-```text
-final class Nvl\Media\Models\MediaOwnerGrant extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public const string TABLE=\Nvl\Media\Definitions\Tables\MediaTables::OwnerGrants
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
-public function getConnectionName(): ?string
-public function getTable(): string
-public function media(): Illuminate\Database\Eloquent\Relations\BelongsTo
-@return BelongsTo<Media, $this>
-resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Media\Models\Media, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaOwnerGrant>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
-@property (Carbon | null) $created_at
-resolved @property (Illuminate\Support\Carbon | null) $created_at
-@property bool $enabled
-@property string $id
-@property-read Media $media
-resolved @property-read Nvl\Media\Models\Media $media
-@property string $media_id
-@property-read (string | null) $owner_scope_key
-@property int $revision
-@property (Carbon | null) $revoked_at
-resolved @property (Illuminate\Support\Carbon | null) $revoked_at
-@property int $source_revision
-@property (Carbon | null) $updated_at
-resolved @property (Illuminate\Support\Carbon | null) $updated_at
-```
-
 ## Nvl\Media\Models\MediaTranslation
 
 ```text
-class Nvl\Media\Models\MediaTranslation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Media\Models\MediaTranslation extends Illuminate\Database\Eloquent\Model
 public const string TABLE=\Nvl\Media\Definitions\Tables\MediaTables::I18n
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
 public function media(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Media, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Media\Models\Media, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaTranslation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeForLocale(Illuminate\Database\Eloquent\Builder $query, string $locale): void
 @param Builder<static> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Media\Models\MediaTranslation> $query
@@ -1250,34 +1088,16 @@ resolved @property (Illuminate\Support\Carbon | null) $created_at
 @property string $id
 @property string $locale
 @property string $media_id
-@property-read (string | null) $owner_reference
-@property-read (string | null) $owner_scope_key
-@property (string | null) $ownership_key
-@property (string | null) $tenant_id
 @property (string | null) $title
 @property (Carbon | null) $updated_at
 resolved @property (Illuminate\Support\Carbon | null) $updated_at
-```
-
-## Nvl\Media\Ownership\MediaOwnerCatalog
-
-```text
-final class Nvl\Media\Ownership\MediaOwnerCatalog implements Nvl\Media\Contracts\MediaCatalogImport
-public function __construct(Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Ownership\Contracts\OwnershipContext $context, Nvl\Support\Ownership\Contracts\OwnershipReadiness $readiness, Nvl\Support\Ownership\Services\OwnershipResourceRegistry $resources, Nvl\Media\Contracts\MediaCatalogAccess $access, Nvl\Media\Services\MediaCatalogProjection $projection, Nvl\Media\Services\MediaFileOperator $files, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaPathResolver $paths, Nvl\Media\Services\MediaFileEffectScheduler $effects, Nvl\Media\Services\MediaVariationDispatcher $variations, Nvl\Support\Ownership\Contracts\OwnershipWriter $writer, Nvl\Media\Ownership\MediaOwnershipConstraints $constraints, Nvl\Media\Services\MediaDeliveryPolicy $deliveryPolicy): mixed
-public function discard(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $file): void
-public function grant(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $sourceId, int $sourceRevision): Nvl\Media\Models\MediaOwnerGrant
-public function import(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId, int $expectedGrantRevision, int $expectedSourceRevision, string $idempotencyKey): Nvl\Media\Models\Media
-public function inspect(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId): array
-public function persist(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $source, array $file, string $idempotencyKey): Nvl\Media\Models\Media
-public function revoke(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId, int $expectedRevision): Nvl\Media\Models\MediaOwnerGrant
-public function stage(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $source): array
 ```
 
 ## Nvl\Media\Services\MediaAssetService
 
 ```text
 final class Nvl\Media\Services\MediaAssetService
-public function __construct(Nvl\Media\Services\MediaFileExistence $existence, Nvl\Media\Ownership\MediaDeliveryGuard $delivery, Nvl\Media\Services\MediaDeliveryPolicy $policy): mixed
+public function __construct(Nvl\Media\Services\MediaFileExistence $existence, Nvl\Media\Services\MediaDeliveryPolicy $policy): mixed
 public function resolve(Nvl\Media\Models\Media $media, ?string $variationLabel=null, Nvl\Media\Enums\MediaDeliveryMode $mode=\Nvl\Media\Enums\MediaDeliveryMode::Application): array
 @return array{disk: string, path: string, mime_type: string, etag: string}
 ```
@@ -1286,7 +1106,7 @@ public function resolve(Nvl\Media\Models\Media $media, ?string $variationLabel=n
 
 ```text
 final class Nvl\Media\Services\MediaAttachments
-public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaVariationDispatcher $variationDispatcher, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Media\Ownership\MediaOwnershipParentResolver $owners, Nvl\Support\Ownership\Contracts\OwnershipBoundary $tenantBoundary, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Support\Ownership\Contracts\OwnershipWriter $ownershipWriter, Nvl\Media\Support\MediaBatchOwnerAdmission $removeOwners, Nvl\Media\Services\MediaMutationLock $lock, Nvl\Media\Services\MediaLibrary $deleteAction, Nvl\Media\Services\MediaOwnerSlotResolver $resolver, Nvl\Media\Services\MediaStagingPolicy $stagingPolicy, Nvl\Media\Services\MediaLibrary $deleteMedia, Nvl\Media\Services\MediaOwnerSlotIdempotency $idempotency, Nvl\Media\Services\MediaUploader $uploadMedia, Nvl\Media\Services\MediaLocalFileMaterializer $materializer): mixed
+public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaVariationDispatcher $variationDispatcher, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Media\Services\MediaOwnerResolver $owners, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Media\Support\MediaBatchOwnerAdmission $removeOwners, Nvl\Media\Services\MediaMutationLock $lock, Nvl\Media\Services\MediaLibrary $deleteAction, Nvl\Media\Services\MediaOwnerSlotResolver $resolver, Nvl\Media\Services\MediaStagingPolicy $stagingPolicy, Nvl\Media\Services\MediaLibrary $deleteMedia, Nvl\Media\Services\MediaOwnerSlotIdempotency $idempotency, Nvl\Media\Services\MediaUploader $uploadMedia, Nvl\Media\Services\MediaLocalFileMaterializer $materializer): mixed
 public function attach(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Media\Models\Media $media, Illuminate\Database\Eloquent\Model $model, string|Nvl\Media\Slots\MediaPlacement $collection="default", ?string $locale=null, ?int $order=null, array $metadata=[], bool $dispatchVariations=true, bool $requirePublic=false, ?Nvl\Media\Slots\MediaSlot $slot=null): Nvl\Media\Models\MediaAssociation
 @param array<string, mixed> $metadata
 @param bool $dispatchVariations
@@ -1348,7 +1168,7 @@ public function adopt(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enum
 
 ```text
 final class Nvl\Media\Services\MediaLibrary
-public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Translatable\Services\RelatedTranslationStore $translations, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaFileExistence $existence, Nvl\Media\Services\MediaFileOperator $files, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Media\Services\MediaPathResolver $paths, Nvl\Media\Services\MediaReader $queries, Nvl\Media\Services\MediaPathResolver $pathResolver, Nvl\Media\Ownership\MediaOwnershipParentResolver $owners): mixed
+public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Translatable\Services\RelatedTranslationStore $translations, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaFileExistence $existence, Nvl\Media\Services\MediaFileOperator $files, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Media\Services\MediaPathResolver $paths, Nvl\Media\Services\MediaReader $queries, Nvl\Media\Services\MediaPathResolver $pathResolver, Nvl\Media\Services\MediaOwnerResolver $owners): mixed
 public function bulkDelete(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $ids): int
 @param array<int, string> $ids
 @return int
@@ -1395,7 +1215,7 @@ resolved @return class-string<Nvl\Media\Models\Media>
 
 ```text
 final class Nvl\Media\Services\MediaMultipart
-public function __construct(Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaPathResolver $paths, Nvl\Media\Contracts\MediaAuthorization $authorization, Nvl\Media\Contracts\MultipartUploadGateway $gateway, Nvl\Media\Services\MediaFileTypePolicy $fileTypes, Nvl\Media\Services\MediaMultipartSessionMapper $sessionMapper, Nvl\Support\Ownership\Contracts\OwnershipBoundary $tenantBoundary, Nvl\Support\Logging\PackageLogger $packageLogger, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaMultipartLock $lock, Nvl\Support\Ownership\Contracts\OwnershipWriter $ownershipWriter, Nvl\Media\Services\MediaFileOperator $files): mixed
+public function __construct(Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaPathResolver $paths, Nvl\Media\Contracts\MediaAuthorization $authorization, Nvl\Media\Contracts\MultipartUploadGateway $gateway, Nvl\Media\Services\MediaFileTypePolicy $fileTypes, Nvl\Media\Services\MediaMultipartSessionMapper $sessionMapper, Nvl\Support\Logging\PackageLogger $packageLogger, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaMultipartLock $lock, Nvl\Media\Services\MediaFileOperator $files): mixed
 public function abort(string $uploadId, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): void
 public function complete(array $completion, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Nvl\Media\Models\Media
 @param array<string, mixed> $completion
@@ -1413,7 +1233,7 @@ resolved @return array{partNumber: int, url: string, headers: array<string, stri
 
 ```text
 final readonly class Nvl\Media\Services\MediaOwnerBatchReader
-public function __construct(Nvl\Media\Support\MediaBatchOwnerAdmission $owners, Nvl\Media\Services\MediaBatchQueryBuilder $queries, Nvl\Media\Contracts\MediaBatchAuthorization $policy, Nvl\Media\Services\MediaLocaleResolver $locales, Nvl\Support\Contracts\LocaleCatalog $catalog, Nvl\Translatable\Services\TranslationResolver $translations, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Media\Services\MediaUrlResolver $urls, Nvl\Support\Ownership\Services\OwnershipResourceRegistry $ownershipResources, Nvl\Media\Ownership\MediaDeliveryGuard $delivery): mixed
+public function __construct(Nvl\Media\Support\MediaBatchOwnerAdmission $owners, Nvl\Media\Services\MediaBatchQueryBuilder $queries, Nvl\Media\Contracts\MediaBatchAuthorization $policy, Nvl\Media\Services\MediaLocaleResolver $locales, Nvl\Support\Contracts\LocaleCatalog $catalog, Nvl\Translatable\Services\TranslationResolver $translations, Nvl\Media\Services\MediaUrlResolver $urls): mixed
 public function read(array $owners, array $slots, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, ?string $locale=null): array
 @param list<Model> $owners
 resolved @param list<Illuminate\Database\Eloquent\Model> $owners
@@ -1425,7 +1245,7 @@ resolved @param list<Illuminate\Database\Eloquent\Model> $owners
 
 ```text
 final class Nvl\Media\Services\MediaReader
-public function __construct(Nvl\Media\Services\MediaLocaleResolver $localeResolver, Nvl\Media\Contracts\MediaSearchDriver $searchDriver, Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Ownership\MediaOwnershipParentResolver $owners): mixed
+public function __construct(Nvl\Media\Services\MediaLocaleResolver $localeResolver, Nvl\Media\Contracts\MediaSearchDriver $searchDriver, Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaOwnerResolver $owners): mixed
 public function filterOptions(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $user): array
 @return array{typeOptions: array<int, string>, collectionOptions: array<int, string>, folderOptions: array<int, string>, mimeTypeOptions: array<int, string>, extensionOptions: array<int, string>}
 public function findMany(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $ids): Illuminate\Database\Eloquent\Collection
@@ -1486,7 +1306,7 @@ resolved @return array{schema_fingerprint: string, fingerprint: string, source: 
 
 ```text
 final class Nvl\Media\Services\MediaUploader
-public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaFileExistence $existence, Nvl\Media\Services\MediaFileOperator $files, Nvl\Media\Services\MediaIngestionPipeline $ingestion, Nvl\Media\Services\MediaPathResolver $pathResolver, Nvl\Media\Services\MediaVariationDispatcher $variationDispatcher, Nvl\Media\Services\MediaDeduplicationLock $deduplicationLock, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Media\Services\MediaVariationDefinitionNormalizer $definitionNormalizer, Nvl\Media\Ownership\MediaOwnershipParentResolver $owners, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Support\Logging\PackageLogger $packageLogger, Nvl\Media\Services\MediaReplacementStager $stager, Nvl\Media\Services\ImageOptimizationService $originalImages, Nvl\Media\Services\MediaTemporaryFileRegistry $temporaryFiles, Nvl\Media\Services\MediaSlotAcceptances $slotAcceptances): mixed
+public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaDiskGateway $disks, Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaFileExistence $existence, Nvl\Media\Services\MediaFileOperator $files, Nvl\Media\Services\MediaIngestionPipeline $ingestion, Nvl\Media\Services\MediaPathResolver $pathResolver, Nvl\Media\Services\MediaVariationDispatcher $variationDispatcher, Nvl\Media\Services\MediaDeduplicationLock $deduplicationLock, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Media\Services\MediaVariationDefinitionNormalizer $definitionNormalizer, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Support\Logging\PackageLogger $packageLogger, Nvl\Media\Services\MediaReplacementStager $stager, Nvl\Media\Services\ImageOptimizationService $originalImages, Nvl\Media\Services\MediaTemporaryFileRegistry $temporaryFiles, Nvl\Media\Services\MediaSlotAcceptances $slotAcceptances): mixed
 public function replace(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Media\Models\Media|string $media, Illuminate\Http\UploadedFile $file): Nvl\Media\Models\Media
 @throws Throwable
 public function upload(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Illuminate\Http\UploadedFile $file, string $disk, Illuminate\Database\Eloquent\Model $model, Nvl\Media\Slots\MediaSlot $slot, string $fileName, bool $isPublic=false, array $tags=[], array $metadata=[], ?string $folderOverride=null, ?bool $allowDuplicates=null, ?bool $deduplicateExisting=null, bool $skipAutoVariations=false, array $variationDefinitions=[]): Nvl\Media\Models\Media
@@ -1527,7 +1347,7 @@ public function temporaryUrl(Illuminate\Contracts\Auth\Authenticatable|Nvl\Suppo
 
 ```text
 final class Nvl\Media\Services\MediaVariations
-public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaImageTransformer $imageTransformer, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaFileOperator $files, Nvl\Media\Services\MediaLocalFileMaterializer $materializer, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Media\Services\MediaPathResolver $pathResolver, Nvl\Media\Services\MediaTemporaryFileRegistry $temporaryFiles, Nvl\Support\Logging\PackageLogger $packageLogger, Nvl\Support\Ownership\Contracts\OwnershipWriter $ownershipWriter, Nvl\Support\Ownership\Contracts\OwnershipBoundary $tenantBoundary): mixed
+public function __construct(Nvl\Media\Services\MediaAccessService $access, Nvl\Media\Services\MediaDiskGuard $diskGuard, Nvl\Media\Services\MediaImageTransformer $imageTransformer, Nvl\Media\Services\MediaFileEffectScheduler $fileEffects, Nvl\Media\Services\MediaFileOperator $files, Nvl\Media\Services\MediaLocalFileMaterializer $materializer, Nvl\Media\Services\MediaMutationLock $mutationLock, Nvl\Media\Services\MediaPathResolver $pathResolver, Nvl\Media\Services\MediaTemporaryFileRegistry $temporaryFiles, Nvl\Support\Logging\PackageLogger $packageLogger): mixed
 public function generate(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Media\Models\Media $media, Nvl\Media\Conversions\ConversionDefinition $definition, ?int $expectedRevision=null): ?Nvl\Media\Models\MediaImageVariation
 @return (MediaImageVariation | null)
 resolved @return (Nvl\Media\Models\MediaImageVariation | null)
@@ -1537,7 +1357,7 @@ resolved @return (Nvl\Media\Models\MediaImageVariation | null)
 
 ```text
 final readonly class Nvl\Media\Services\OwnerMediaReader
-public function __construct(Nvl\Media\Support\MediaBatchOwnerAdmission $owners, Nvl\Media\Services\MediaBatchQueryBuilder $queries, Nvl\Media\Contracts\MediaBatchAuthorization $policy, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Media\Services\MediaLocaleResolver $locales, Nvl\Support\Contracts\LocaleCatalog $catalog, Nvl\Translatable\Services\TranslationResolver $translations, Nvl\Media\Ownership\MediaDeliveryGuard $delivery, Nvl\Media\Services\MediaUrlResolver $urls, Nvl\Media\Services\MediaFileExistence $files): mixed
+public function __construct(Nvl\Media\Support\MediaBatchOwnerAdmission $owners, Nvl\Media\Services\MediaBatchQueryBuilder $queries, Nvl\Media\Contracts\MediaBatchAuthorization $policy, Nvl\Media\Services\MediaLocaleResolver $locales, Nvl\Support\Contracts\LocaleCatalog $catalog, Nvl\Translatable\Services\TranslationResolver $translations, Nvl\Media\Services\MediaUrlResolver $urls, Nvl\Media\Services\MediaFileExistence $files): mixed
 public function read(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Illuminate\Database\Eloquent\Model&Nvl\Media\Contracts\HasNvlMedia $owner, ?string $collection=null, int $page=1, int $perPage=25, array $variations=[], ?string $locale=null): array
 @param list<string> $variations
 @return array{items: list<array<string, mixed>>, page: int, per_page: int, total: int, collectionCounts: stdClass, distinctAssetCount: int, originalBytes: int}

@@ -6,11 +6,9 @@ use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Filesystem\FilesystemServiceProvider;
 use Illuminate\Foundation\Application;
-use Nvl\Media\Contracts\MediaCatalogImport;
 use Nvl\Media\Contracts\MediaHostResolver;
 use Nvl\Media\Contracts\MediaSearchDriver;
 use Nvl\Media\Contracts\MultipartUploadGateway;
-use Nvl\Media\Ownership\MediaOwnerCatalog;
 use Nvl\Media\Providers\MediaServiceProvider;
 use Nvl\Media\Services\MediaAttachments;
 use Nvl\Media\Services\MediaLibrary;
@@ -30,7 +28,6 @@ if (! in_array(dirname(__DIR__).'/Pest.php', get_included_files(), true)) {
 function nvlConsumerBindingsForMedia(): array
 {
     return [
-        [MediaCatalogImport::class, MediaOwnerCatalog::class],
         [MediaHostResolver::class, SystemMediaHostResolver::class],
         [MediaSearchDriver::class, PortableMediaSearchDriver::class],
         [MultipartUploadGateway::class, UnsupportedMultipartUploadGateway::class],

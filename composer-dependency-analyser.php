@@ -17,10 +17,9 @@ $configuration = (new Configuration)
         [ErrorType::SHADOW_DEPENDENCY],
     );
 
-// Optional integrations are guarded by the provider or the S3 dependency guard.
-// DistributionTest boots and publishes without either optional integration.
+// Optional S3 integrations are guarded by the S3 dependency guard.
+// DistributionTest boots and publishes without optional S3 dependencies.
 $paths = [
-    'nvl/ownership' => ['src/Providers/MediaServiceProvider.php', 'src/Ownership/MediaAdoptionAdapter.php', 'src/Ownership/MediaAdoptionVerifier.php'],
     'aws/aws-sdk-php' => ['src/Services/S3MultipartUploadGateway.php', 'src/Services/MediaS3DependencyGuard.php'],
     'league/flysystem-aws-s3-v3' => ['src/Services/MediaDoctor.php', 'src/Services/MediaS3DependencyGuard.php'],
 ];

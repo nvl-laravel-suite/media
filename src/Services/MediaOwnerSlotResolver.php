@@ -11,7 +11,6 @@ use LogicException;
 use Nvl\Media\Contracts\HasNvlMedia;
 use Nvl\Media\MediaRegistration;
 use Nvl\Media\Models\MediaAssociation;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
 use Nvl\Media\Slots\MediaSlot;
 
 /**
@@ -21,7 +20,7 @@ use Nvl\Media\Slots\MediaSlot;
  */
 final readonly class MediaOwnerSlotResolver
 {
-    public function __construct(private MediaOwnershipParentResolver $owners) {}
+    public function __construct(private MediaOwnerResolver $owners) {}
 
     /**
      * Resolve and validate a package-owned single-file slot.
@@ -138,17 +137,13 @@ final readonly class MediaOwnerSlotResolver
         return $this->canonical($owner, $lock);
     }
 
-    /** Return an ownership-verified Media-capable owner. */
+    /** Return a canonically persisted Media-capable owner. */
     private function canonical(Model&HasNvlMedia $owner, bool $lock = false): Model&HasNvlMedia
     {
         if (! $owner->exists || $owner->getKey() === null) {
             throw new InvalidArgumentException('Media owner-slot workflows require a persisted owner with a scalar key.');
         }
-        $canonical = $this->owners->resolve($owner, $lock);
-        if (! $canonical instanceof HasNvlMedia) {
-            throw new InvalidArgumentException('A Media-capable owner is required.');
-        }
 
-        return $canonical;
+        return $this->owners->resolve($owner, $lock);
     }
 }

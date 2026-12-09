@@ -44,7 +44,6 @@ use Nvl\Media\Tests\Stubs\RestrictedMediaModel;
 use Nvl\Media\Tests\Stubs\TestMediaModel;
 use Nvl\Support\Config\PackageOptions;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 function createMediaRecord(array $overrides = []): Media
 {
@@ -831,7 +830,7 @@ it('locks every overflowing slot asset before any row when a full slot is replac
     $attachments->attach(SystemActor::Background, $previous, $owner, new MediaPlacement('gallery', $slot), dispatchVariations: false);
 
     $store = Cache::store(PackageOptions::lockStore('media', 'mutation'));
-    $previousKey = 'nvl:media:mutation:'.hash('sha256', app(OwnershipBoundary::class)->key('media.assets', $previous->id));
+    $previousKey = 'nvl:media:mutation:'.hash('sha256', $previous->id);
     $heldAtFirstRowLock = null;
     Event::listen(TransactionBeginning::class, static function () use (&$heldAtFirstRowLock, $store, $previousKey): void {
         if ($heldAtFirstRowLock === null) {

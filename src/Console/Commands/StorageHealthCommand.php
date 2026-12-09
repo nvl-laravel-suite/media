@@ -13,7 +13,6 @@ use Nvl\Media\Enums\MediaDeliveryMode;
 use Nvl\Media\Exceptions\DiskNotDefinedException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaImageVariation;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Services\MediaDeliveryPolicy;
 use Nvl\Media\Services\MediaDiskGateway;
 use Nvl\Media\Services\MediaDiskGuard;
@@ -24,7 +23,6 @@ use Nvl\Media\Services\MediaPathResolver;
 use Nvl\Media\Services\MediaUrlResolver;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use Throwable;
 
 /**
@@ -673,16 +671,14 @@ final class StorageHealthCommand extends Command
     }
 
     /**
-     * Resolve the only storage prefix this execution may inventory destructively.
+     * Resolve the storage prefix this execution may inventory destructively.
      *
      * @param  string  $disk  Selected filesystem disk
-     * @return string Disk-specific root restricted to the active owner when enabled
-     *
-     * @throws OwnershipViolation When owned reconciliation has no active owner
+     * @return string Disk-specific media root folder
      */
     private function orphanInventoryRoot(string $disk): string
     {
-        return implode('/', array_filter([MediaPathResolver::rootFolder($disk), MediaOwnership::storagePartition()], static fn (?string $part): bool => $part !== null && $part !== ''));
+        return MediaPathResolver::rootFolder($disk);
     }
 
     /**

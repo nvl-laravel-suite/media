@@ -10,10 +10,8 @@ use Illuminate\Support\Str;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaImageVariation;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Slots\MediaSlot;
 use Nvl\Media\Support\MediaConfiguration;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use Stringable;
 use UnitEnum;
 
@@ -212,42 +210,35 @@ final readonly class MediaPathResolver
     }
 
     /**
-     * Build a write-time folder inside the selected disk root and active ownership partition.
+     * Build a write-time folder inside the selected disk root.
      *
      * @param  string  $folder  Logical folder, including an empty string for no subfolder
      * @param  string|null  $disk  Disk name, or null for the generic Media default
      * @return string Disk-relative physical folder
      *
      * @throws MediaUploadException When a path is unsafe
-     * @throws OwnershipViolation When owned storage has no active ownership context
      */
     public function storageFolder(string $folder, ?string $disk = null): string
     {
         $folder = $this->normalizeFolder($folder);
-        $partition = MediaOwnership::storagePartition();
 
-        return implode('/', array_filter([self::rootFolder($disk), $partition, $folder], static fn (?string $part): bool => $part !== null && $part !== ''));
+        return implode('/', array_filter([self::rootFolder($disk), $folder], static fn (string $part): bool => $part !== ''));
     }
 
     /**
-     * Strip the selected disk prefix and active ownership partition from a physical object path.
+     * Strip the selected disk prefix from a physical object path.
      *
      * @param  string  $storagePath  Disk-relative object path
      * @param  string|null  $disk  Source disk, or null for the generic Media default
      * @return string Reusable logical folder
      *
      * @throws MediaUploadException When a path is unsafe
-     * @throws OwnershipViolation When the active ownership context is missing
      */
     public function logicalFolderFromStoragePath(string $storagePath, ?string $disk = null): string
     {
         self::assertSafe($storagePath);
         $folder = dirname(trim($storagePath, '/'));
-        $root = self::rootFolder($disk);
-        $prefix = $root;
-        if (MediaOwnership::active()) {
-            $prefix = implode('/', array_filter([$root, MediaOwnership::storagePartition()], static fn (?string $part): bool => $part !== null && $part !== ''));
-        }
+        $prefix = self::rootFolder($disk);
         if ($prefix !== '' && ($folder === $prefix || str_starts_with($folder, $prefix.'/'))) {
             $folder = ltrim(substr($folder, strlen($prefix)), '/');
         }

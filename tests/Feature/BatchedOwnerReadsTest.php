@@ -5,6 +5,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -39,8 +40,6 @@ use Nvl\Media\Tests\Stubs\OwnerSlotWorkflowModel;
 use Nvl\Media\Tests\Stubs\TestMediaUser;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 beforeEach(function (): void {
     $this->batchMorphMap = Relation::morphMap();
@@ -132,7 +131,7 @@ it('fails finite media details closed for missing deleted and foreign private id
     });
     app()->forgetScopedInstances();
     $id = $mode === 'missing' ? (string) Str::uuid() : $target->id;
-    expect(fn () => app(MediaReader::class)->getMany($actor, [$asset->id, $id]))->toThrow(OwnershipViolation::class);
+    expect(fn () => app(MediaReader::class)->getMany($actor, [$asset->id, $id]))->toThrow(ModelNotFoundException::class);
 })->with(['missing', 'deleted', 'foreign']);
 it('authorizes every finite media detail even when list-all is allowed', function (): void {
     $assets = Media::factory()->count(2)->create(['is_public' => true]);
@@ -165,7 +164,7 @@ it('rechecks finite media details and actor authority on repeated reads', functi
     $reader = app(MediaReader::class);
     expect($reader->getMany($actor, [$asset->id])->sole()->id)->toBe($asset->id);
     $asset->update(['uploaded_by' => 'foreign']);
-    expect(fn () => $reader->getMany($actor, [$asset->id]))->toThrow(OwnershipViolation::class);
+    expect(fn () => $reader->getMany($actor, [$asset->id]))->toThrow(ModelNotFoundException::class);
     $actor->delete();
     expect(fn () => $reader->getMany($actor, [$asset->id]))->toThrow(AuthorizationException::class);
 });
@@ -343,7 +342,6 @@ it('holds total localized queries fixed and projects nine safe fields', function
         $owners[] = $owner;
         $assets[] = [$asset, $association];
     }
-    app(OwnershipBoundary::class)->query(Media::query(), 'media.assets');
     DB::enableQueryLog();
     DB::flushQueryLog();
     $result = app(MediaOwnerBatchReader::class)->read($owners, ['document', '0'], SystemActor::Background, 'bg');
@@ -365,7 +363,6 @@ it('builds standalone original URLs from existing folder and hash columns', func
     $asset = Media::factory()->create(['is_public' => true, 'folder' => 'documents', 'hash' => 'report.pdf']);
     batchMediaAssociation($owner, $asset);
     expect(Schema::connection($asset->getConnectionName())->hasColumn($asset->getTable(), 'storage_path'))->toBeFalse()->and(app(MediaUrlResolver::class)->publicUrl($asset, []))->toBe('https://assets.example.test/objects/media/documents/report.pdf');
-    app(OwnershipBoundary::class)->query(Media::query(), 'media.assets');
     DB::enableQueryLog();
     DB::flushQueryLog();
     $result = app(MediaOwnerBatchReader::class)->read([$owner], ['document'], SystemActor::Background);
@@ -425,7 +422,7 @@ it('rejects absent and soft deleted owners before package storage', function (bo
     }
     DB::enableQueryLog();
     DB::flushQueryLog();
-    expect(fn () => app(MediaOwnerBatchReader::class)->read([$owner], ['document'], SystemActor::Background))->toThrow(OwnershipViolation::class);
+    expect(fn () => app(MediaOwnerBatchReader::class)->read([$owner], ['document'], SystemActor::Background))->toThrow(ModelNotFoundException::class);
     expect(batchMediaStorageQueries())->toBe([]);
 })->with([false, true]);
 it('validates malformed owners and finite slots before storage', function (string $mode): void {
@@ -460,7 +457,7 @@ it('validates malformed owners and finite slots before storage', function (strin
     }
     DB::enableQueryLog();
     DB::flushQueryLog();
-    expect(fn () => app(MediaOwnerBatchReader::class)->read($owners, $slots, SystemActor::Background))->toThrow($mode === 'foreign_connection' || $mode === 'foreign_table' ? OwnershipViolation::class : InvalidArgumentException::class);
+    expect(fn () => app(MediaOwnerBatchReader::class)->read($owners, $slots, SystemActor::Background))->toThrow($mode === 'foreign_connection' || $mode === 'foreign_table' ? MediaBatchReadException::class : InvalidArgumentException::class);
     expect(batchMediaStorageQueries())->toBe([]);
 })->with(['unpersisted', '101', 'conflict', 'empty_slots', '21_slots', 'bad_slot', 'foreign_connection', 'foreign_table']);
 it('bounds dense slot rows in SQL using each declaration and stable ordering', function (): void {
@@ -475,7 +472,6 @@ it('bounds dense slot rows in SQL using each declaration and stable ordering', f
             }
         }
     }
-    app(OwnershipBoundary::class)->query(Media::query(), 'media.assets');
     $hydrated = 0;
     Media::retrieved(static function () use (&$hydrated): void {
         $hydrated++;
@@ -615,7 +611,6 @@ it('holds the absolute twenty thousand slot transfer ceiling before hydration', 
             DB::table($associationTable)->insert($chunk);
         }
     });
-    app(OwnershipBoundary::class)->query(Media::query(), 'media.assets');
     DB::enableQueryLog();
     DB::flushQueryLog();
     $result = app(MediaOwnerBatchReader::class)->read($owners, $slots, SystemActor::Background);
@@ -660,7 +655,7 @@ it('rejects actual host connection FROM alias and union drift before package SQL
     }
     DB::enableQueryLog();
     DB::flushQueryLog();
-    expect(fn () => $query->hasNvlMedia('document', SystemActor::Background, app(MediaBatchAuthorization::class)))->toThrow(OwnershipViolation::class);
+    expect(fn () => $query->hasNvlMedia('document', SystemActor::Background, app(MediaBatchAuthorization::class)))->toThrow(MediaBatchReadException::class);
     expect(DB::getQueryLog())->toBe([]);
 })->with(['connection', 'from', 'alias', 'union']);
 it('rejects declared connection removal with an unchanged effective connection', function (): void {
@@ -668,7 +663,7 @@ it('rejects declared connection removal with an unchanged effective connection',
     $prior = DB::getDefaultConnection();
     DB::setDefaultConnection('batch_declared');
     try {
-        expect(fn () => app(MediaBatchOwnerAdmission::class)->assertPrototype((new DeclaredConnectionBatchMediaOwner)->setConnection(null)))->toThrow(OwnershipViolation::class);
+        expect(fn () => app(MediaBatchOwnerAdmission::class)->assertPrototype((new DeclaredConnectionBatchMediaOwner)->setConnection(null)))->toThrow(MediaBatchReadException::class);
     } finally {
         DB::setDefaultConnection($prior);
     }
@@ -709,7 +704,7 @@ it('preserves host global scopes and selections and admits canonical loaded owne
     expect(app(MediaBatchAuthorization::class)->admitted[0]->name)->toBe('Visible')->and(BatchMediaOwner::query()->select('id', 'name')->hasNvlMedia('document', SystemActor::Background, app(MediaBatchAuthorization::class))->get()->modelKeys())->toBe([$visible->id]);
     DB::enableQueryLog();
     DB::flushQueryLog();
-    expect(fn () => app(MediaOwnerBatchReader::class)->read([$hidden], ['document'], SystemActor::Background))->toThrow(OwnershipViolation::class);
+    expect(fn () => app(MediaOwnerBatchReader::class)->read([$hidden], ['document'], SystemActor::Background))->toThrow(ModelNotFoundException::class);
     expect(batchMediaStorageQueries())->toBe([]);
 });
 it('contains broad policy OR clauses within mandatory ownership active lifecycle and slot predicates', function (): void {
@@ -794,28 +789,7 @@ it('compiles exact canonical keys window partitions and host correlation for sup
     $owner = BatchMediaOwner::query()->create(['name' => 'Owner']);
     config(['database.connections.batch_compile' => ['driver' => $driver, 'host' => '127.0.0.1', 'database' => 'never_connect', 'username' => 'unused', 'password' => '', 'prefix' => '']]);
     $prior = DB::getDefaultConnection();
-    Media::addGlobalScope('ownership', static function (Builder $query): void {});
-    MediaAssociation::addGlobalScope('ownership', static function (Builder $query): void {});
     DB::setDefaultConnection('batch_compile');
-    app()->instance(OwnershipBoundary::class, new class implements OwnershipBoundary
-    {
-        public function query(Builder $query, string $resource): Builder
-        {
-            return $query;
-        }
-
-        public function assertRecord(Model $record, string $resource): void {}
-
-        public function attributes(string $resource): array
-        {
-            return [];
-        }
-
-        public function key(string $resource, string $identity): string
-        {
-            return $identity;
-        }
-    });
     try {
         $builder = app(MediaBatchQueryBuilder::class);
         $batch = OwnerBatch::fromModels([$owner]);
@@ -861,7 +835,6 @@ it('keeps total queries dependent on concrete class groups rather than owner cou
         batchMediaAssociation($owner, Media::factory()->create(['is_public' => false]));
         $owners[] = $owner;
     }
-    app(OwnershipBoundary::class)->query(Media::query(), 'media.assets');
     DB::enableQueryLog();
     DB::flushQueryLog();
     $result = app(MediaOwnerBatchReader::class)->read($owners, ['document'], SystemActor::Background);
@@ -877,7 +850,6 @@ it('bounds translation transfer to the requested locale chain before projection'
     foreach (['en', 'bg', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'sv', 'da', 'no'] as $locale) {
         MediaTranslation::query()->create(['media_id' => $asset->id, 'locale' => $locale, 'title' => $locale]);
     }
-    app(OwnershipBoundary::class)->query(Media::query(), 'media.assets');
     DB::enableQueryLog();
     DB::flushQueryLog();
     $result = app(MediaOwnerBatchReader::class)->read([$owner], ['document'], SystemActor::Background, 'bg');

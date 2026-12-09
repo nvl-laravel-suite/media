@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Cache;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Config\PackageOptions;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Serializes completion and abortion transitions for one multipart session.
@@ -20,8 +19,6 @@ use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
  */
 final class MediaMultipartLock
 {
-    public function __construct(private readonly OwnershipBoundary $tenantBoundary) {}
-
     /**
      * @template TResult
      *
@@ -40,7 +37,7 @@ final class MediaMultipartLock
         }
 
         $lock = $provider->lock(
-            'nvl:media:multipart:'.hash('sha256', $this->tenantBoundary->key('media.multipart', $sessionId)),
+            'nvl:media:multipart:'.hash('sha256', $sessionId),
             MediaConfiguration::integer('nvl-media.multipart.lock.seconds', 300, 1),
         );
 

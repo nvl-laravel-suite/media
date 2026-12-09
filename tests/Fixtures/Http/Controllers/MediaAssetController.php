@@ -11,15 +11,12 @@ use Illuminate\Routing\Controller;
 use Nvl\Media\Enums\MediaAbility;
 use Nvl\Media\Enums\MediaDeliveryMode;
 use Nvl\Media\Models\Media;
-use Nvl\Media\Ownership\MediaDeliveryGuard;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Services\MediaAccessService;
 use Nvl\Media\Services\MediaAssetService;
 use Nvl\Media\Services\MediaDiskGateway;
 use Nvl\Media\Support\MediaAssetUrl;
 use Nvl\Media\Support\MediaAssetVersion;
 use Nvl\Media\Support\MediaConfiguration;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -32,8 +29,6 @@ final class MediaAssetController extends Controller
         private readonly MediaAssetService $assets,
         private readonly MediaDiskGateway $disks,
         private readonly MediaAccessService $access,
-        private readonly MediaDeliveryGuard $delivery,
-        private readonly OwnershipBoundary $ownership,
     ) {}
 
     /**
@@ -110,7 +105,6 @@ final class MediaAssetController extends Controller
     public function showAuthenticated(Request $request, Media $media): BinaryFileResponse|StreamedResponse|Response
     {
         abort_if($media->is_public || ! $media->isAvailable(), 404);
-        $this->delivery->assertAsset($media);
         $actor = $request->user();
         abort_unless($actor instanceof Authenticatable, 401);
         abort_unless($this->access->allows($actor, MediaAbility::Download, $media), 403);
@@ -183,21 +177,11 @@ final class MediaAssetController extends Controller
         ];
     }
 
-    /** Reject signed capabilities issued for another tenant, revision, or canonical origin. */
+    /** Reject signed capabilities issued for another revision. */
     private function assertSignedRevision(Request $request, Media $media): void
     {
         $revision = $request->query('revision');
         abort_unless(is_string($revision) && ctype_digit($revision) && (string) $media->revision === $revision, 404);
-
-        if (config('nvl-ownership.enabled') === true && MediaOwnership::active()) {
-            $this->delivery->assertAsset($media);
-            $scope = $request->query('scope');
-            $revision = $request->query('revision');
-            abort_unless(is_string($scope) && hash_equals($this->ownership->key('media.assets', 'private-url'), $scope) && is_string($revision) && ctype_digit($revision) && (string) $media->revision === $revision, 404);
-
-            return;
-        }
-
     }
 
     /**

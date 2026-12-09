@@ -15,7 +15,6 @@ use Nvl\Media\Definitions\Tables\MediaTables;
 use Nvl\Media\Enums\MediaAbility;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Exceptions\MediaUploadException;
-use Nvl\Media\Ownership\MediaOwnership;
 use Nvl\Media\Services\MediaAccessService;
 use Nvl\Media\Services\MediaFileExistence;
 use Nvl\Media\Services\MediaModelRegistry;
@@ -77,16 +76,13 @@ final readonly class LegacyMediaGraph
     ) {}
 
     /**
-     * Authorize staging and reject unsafe folders or an already declared Ownership integration.
+     * Authorize staging and reject unsafe folders or open transactions.
      *
      * @param  Source  $source
      */
     public function admit(Authenticatable|SystemActor $actor, array $source, bool $committed = false): void
     {
         $this->access->authorize($actor, MediaAbility::ManageStaging);
-        if (MediaOwnership::declared()) {
-            throw new LogicException('Stage legacy Media into standalone storage before native Ownership adoption.');
-        }
         if ($committed && $this->target()->transactionLevel() !== 0) {
             throw new LogicException('Media staging and verification require a target outside existing transactions.');
         }

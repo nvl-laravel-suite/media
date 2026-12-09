@@ -6,12 +6,11 @@ namespace Nvl\Media\Services;
 
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
+use InvalidArgumentException;
 use Nvl\Media\Builders\MediaBuilder;
 use Nvl\Media\Models\Media;
-use Nvl\Support\Models\ConfiguredModelRegistration;
+use Nvl\Support\Models\ConfiguredModelResolver;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
-use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
 
 /**
  * Resolves the one configured Media extension through the shared native model identity.
@@ -20,27 +19,14 @@ use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
  */
 final class MediaModelRegistry
 {
-    /** @var ConfiguredModelRegistration<Media> */
-    private readonly ConfiguredModelRegistration $registration;
+    /** @var class-string<Media>|null */
+    private ?string $definition = null;
 
     /** Retain deployment configuration and the shared identity registry. */
     public function __construct(
-        Repository $configuration,
-        OwnerRegistry $identities,
-    ) {
-        $this->registration = new ConfiguredModelRegistration(
-            $configuration,
-            $identities,
-            'nvl-media.models.media',
-            Media::class,
-            'media.assets',
-            static function (string $class): void {
-                if (! in_array($class::ownershipDefinition()->strategy, ['unscoped', 'column', 'pivot'], true)) {
-                    throw new OwnershipConfigurationInvalid('Media roots require a native column or concrete primary pivot.');
-                }
-            },
-        );
-    }
+        private readonly Repository $configuration,
+        private readonly OwnerRegistry $identities,
+    ) {}
 
     /**
      * Resolve and freeze the concrete Media class before resource compilation.
@@ -51,15 +37,30 @@ final class MediaModelRegistry
      */
     public function prepare(): string
     {
-        return $this->registration->prepare();
+        if ($this->definition !== null) {
+            return $this->definition;
+        }
+
+        $configured = $this->configuration->get('nvl-media.models.media', Media::class);
+
+        if (! is_string($configured)) {
+            throw new InvalidArgumentException('Media model configuration must name a concrete Media subclass.');
+        }
+
+        $class = (new ConfiguredModelResolver)->resolve($configured, Media::class);
+        $this->identities->registerReplacement('media.assets', Media::class, $class);
+
+        return $this->definition = $class;
     }
 
-    /** Validate native capabilities after Laravel installs Eloquent's dispatcher.
+    /**
+     * Resolve the configured Media model class.
+     *
      * @return class-string<Media>
      */
     public function mediaClass(): string
     {
-        return $this->registration->modelClass();
+        return $this->prepare();
     }
 
     /**
@@ -95,12 +96,10 @@ final class MediaModelRegistry
      */
     public static function create(array $attributes): Media
     {
-        return app(OwnershipWriter::class)->create(self::modelClass(), static function (array $ownership) use ($attributes): Media {
-            $model = self::newInstance();
-            $model->forceFill([...$attributes, ...$ownership])->save();
+        $model = self::newInstance();
+        $model->forceFill($attributes)->save();
 
-            return $model;
-        });
+        return $model;
     }
 
     /**

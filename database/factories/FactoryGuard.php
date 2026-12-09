@@ -8,11 +8,10 @@ use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
+use Nvl\Media\Services\MediaOwnerResolver;
 
 /**
- * Checks fixture identities against native persistence and ownership admission.
+ * Checks fixture identities against native persistence.
  *
  * @internal
  */
@@ -39,7 +38,7 @@ final class FactoryGuard
         if ($parent->getConnection() !== $child->getConnection()) {
             throw new InvalidArgumentException('Factory parents and children require the same effective connection.');
         }
-        Container::getInstance()->make(MediaOwnershipParentResolver::class)->resolve($parent);
+        Container::getInstance()->make(MediaOwnerResolver::class)->resolve($parent);
     }
 
     /** Validate a required native host morph identity before child persistence. */
@@ -67,13 +66,7 @@ final class FactoryGuard
         return $owner;
     }
 
-    /** Apply only the declared native resource ownership. */
-    public static function root(Model $model, string $resource): void
-    {
-        $model->forceFill(Container::getInstance()->make(OwnershipBoundary::class)->attributes($resource));
-    }
-
-    /** Validate the parent; native model persistence assigns inherited ownership. */
+    /** Validate the parent before child persistence. */
     public static function inherit(Model $model, Model $parent, bool $withOwnershipKey = false): void
     {
         self::parent($parent, $model);

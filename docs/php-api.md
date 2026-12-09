@@ -237,20 +237,6 @@ Namespace: `Nvl\Media\Services\MediaImport`.
 
 - `adopt(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $sourceTable, ?string $translationTable = …, ?string $variationTable = …, ?string $uploaderType = …, string $defaultLocale = …, bool $apply = …): array`
 
-## `MediaOwnerCatalog`
-
-Namespace: `Nvl\Media\Ownership\MediaOwnerCatalog`.
-
-- `import(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId, int $expectedGrantRevision, int $expectedSourceRevision, string $idempotencyKey): Nvl\Media\Models\Media`
-- `grant(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $sourceId, int $sourceRevision): Nvl\Media\Models\MediaOwnerGrant`
-- `revoke(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId, int $expectedRevision): Nvl\Media\Models\MediaOwnerGrant`
-- `inspect(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $grantId): array`
-- `stage(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $source): array`
-- `persist(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $source, array $file, string $idempotencyKey): Nvl\Media\Models\Media`
-- `discard(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, array $file): void`
-
-Catalog import stages a private copy on the source disk. That disk must admit Private visibility; a public-only CDN disk cannot hold the imported private copy. Staging and persistence recheck policy, while discard remains available after a policy is disabled. No destination disk is selected implicitly.
-
 ## `HasNvlMedia`
 
 Namespace: `Nvl\Media\Contracts\HasNvlMedia`.
@@ -465,6 +451,6 @@ Storage is external to the database transaction. Cleanup callbacks are best effo
 
 Metadata writes may retain `isPublic` but cannot change it. Visibility changes use verified cross-disk relocation; shared public assets cannot become private. Uploads, replacements, moves, multipart part-signing/completion and variation generation revalidate the disk's current visibility policy before new file/provider writes. Abort remains available for multipart cleanup after a policy is disabled. Multipart scan finalization checks structural SVG safety against the verified stored bytes as well as malware attestation.
 
-Native Ownership is optional. Unowned hosts do not require its package. Declared/adopted storage requires a compatible `nvl/ownership:^7.0` runtime and explicit resource/context admission, and fails closed without that runtime. A configured model and its relations preserve owner scoping; application actor visibility still belongs in the authorized reader/service entry point. Raw model reads do not replace host authorization. Catalog grants and copies use `MediaOwnerCatalog`, with explicit native owner admission and reviewed source revisions.
+A configured model and its relations preserve configured subclassing; application actor visibility still belongs in the authorized reader/service entry point. Raw model reads do not replace host authorization.
 
 See [configuration](configuration.md), [images and queues](images-and-queues.md), [S3](s3.md), [extension contracts](extending.md) and [consumer HTTP integration](http-api.md). There are no package HTTP routes, controller bindings, fluent workflow facades, Spatie Data contracts or frontend generators.

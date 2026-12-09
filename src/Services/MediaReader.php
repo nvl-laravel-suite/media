@@ -10,6 +10,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -21,12 +22,10 @@ use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Models\MediaTranslation;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Media\Support\MediaBatchOwnerAdmission;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
  * MediaReader: read-only queries for media listing, detail, and usage lookups.
@@ -42,7 +41,7 @@ final class MediaReader
         private readonly MediaLocaleResolver $localeResolver,
         private readonly MediaSearchDriver $searchDriver,
         private readonly MediaAccessService $access,
-        private readonly MediaOwnershipParentResolver $owners,
+        private readonly MediaOwnerResolver $owners,
     ) {}
 
     /**
@@ -259,11 +258,11 @@ final class MediaReader
         }
         $models = $this->baseQuery($actor)->with($relations)->whereKey($ids)->get()->keyBy('id');
         if ($models->count() !== count($ids)) {
-            throw new OwnershipViolation('One or more Media identifiers are unavailable in the active tenant.');
+            throw (new ModelNotFoundException)->setModel(MediaModelRegistry::modelClass(), $ids);
         }
         $ordered = new EloquentCollection;
         foreach ($ids as $id) {
-            $media = $models->get($id) ?? throw new OwnershipViolation('A Media identifier differs from its canonical identity.');
+            $media = $models->get($id) ?? throw (new ModelNotFoundException)->setModel(MediaModelRegistry::modelClass(), [$id]);
             $ordered->push($media);
         }
         $this->access->authorizeMany($actor, MediaAbility::View, $ordered->all());
@@ -296,7 +295,7 @@ final class MediaReader
         $ids = array_values(array_unique($ids));
         $media = $this->baseQuery($actor)->whereIn('id', $ids)->get();
         if ($media->count() !== count($ids)) {
-            throw new OwnershipViolation('One or more Media identifiers are unavailable in the active tenant.');
+            throw (new ModelNotFoundException)->setModel(MediaModelRegistry::modelClass(), $ids);
         }
 
         return $media;
@@ -422,7 +421,7 @@ final class MediaReader
             foreach ($rows as $row) {
                 $media = $row->media;
                 if (! $media instanceof Media || ! $media->isAvailable()) {
-                    throw new OwnershipViolation('A Media owner asset became unavailable during the read.');
+                    throw (new ModelNotFoundException)->setModel(MediaModelRegistry::modelClass(), [$row->media_id]);
                 }
                 $this->access->authorize($actor, MediaAbility::View, $media, $owner);
                 $result[$slot][] = $media;

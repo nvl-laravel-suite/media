@@ -37,28 +37,6 @@
             "properties": [],
             "constants": []
         },
-        "Nvl\\Media\\Contracts\\MediaCatalogAccess": {
-            "kind": "interface",
-            "file": "src/Contracts/MediaCatalogAccess.php",
-            "methods": [
-                "assertCanGrant",
-                "assertCanRevoke"
-            ],
-            "properties": [],
-            "constants": []
-        },
-        "Nvl\\Media\\Contracts\\MediaCatalogImport": {
-            "kind": "interface",
-            "file": "src/Contracts/MediaCatalogImport.php",
-            "methods": [
-                "discard",
-                "inspect",
-                "persist",
-                "stage"
-            ],
-            "properties": [],
-            "constants": []
-        },
         "Nvl\\Media\\Contracts\\MediaContentScanner": {
             "kind": "interface",
             "file": "src/Contracts/MediaContentScanner.php",
@@ -503,7 +481,6 @@
             "methods": [
                 "__construct",
                 "fromAssociation",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -513,31 +490,11 @@
             ],
             "constants": []
         },
-        "Nvl\\Media\\Events\\MediaCatalogGrantAudited": {
-            "kind": "class",
-            "file": "src/Events/MediaCatalogGrantAudited.php",
-            "methods": [
-                "__construct",
-                "ownershipJobEnvelope",
-                "schemaVersion"
-            ],
-            "properties": [
-                "grantId",
-                "grantRevision",
-                "mediaId",
-                "operation",
-                "ownerScopeKey",
-                "schemaVersion",
-                "sourceRevision"
-            ],
-            "constants": []
-        },
         "Nvl\\Media\\Events\\MediaDetached": {
             "kind": "class",
             "file": "src/Events/MediaDetached.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -552,7 +509,6 @@
             "file": "src/Events/MediaMutated.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -568,7 +524,6 @@
             "file": "src/Events/MediaUploaded.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -732,15 +687,12 @@
             "kind": "class",
             "file": "src/Models/Media.php",
             "methods": [
-                "allowsCentralCatalog",
                 "associations",
                 "buildPath",
                 "buildPrivateUrl",
                 "buildPublicUrl",
                 "buildUrl",
-                "delete",
                 "fileExistsOnDisk",
-                "fresh",
                 "getAllTranslations",
                 "getAvailableLocales",
                 "getConnectionName",
@@ -770,15 +722,10 @@
                 "isUsed",
                 "isVideo",
                 "newEloquentBuilder",
-                "newQueryForRestoration",
                 "orderByTranslated",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
                 "resolveRouteBinding",
                 "resolveTranslation",
                 "rootFolder",
-                "save",
                 "scopeAvailable",
                 "scopeOfType",
                 "scopeOnDisk",
@@ -812,10 +759,6 @@
             "properties": [
                 "associations",
                 "available_at",
-                "catalog_import_key",
-                "catalog_source_digest",
-                "catalog_source_id",
-                "catalog_source_revision",
                 "created_at",
                 "deleted_at",
                 "digest",
@@ -833,16 +776,12 @@
                 "is_public",
                 "metadata",
                 "mime_type",
-                "owner_reference",
-                "owner_scope_key",
-                "ownership_key",
                 "quarantined_at",
                 "revision",
                 "size",
                 "status",
                 "storage_path",
                 "tags",
-                "tenant_id",
                 "translations",
                 "type",
                 "updated_at",
@@ -862,16 +801,9 @@
             "file": "src/Models/MediaAssociation.php",
             "methods": [
                 "associable",
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
                 "media",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save",
                 "scopeForCollection",
                 "scopeForModel",
                 "scopeOrdered"
@@ -887,11 +819,7 @@
                 "media_id",
                 "metadata",
                 "order",
-                "owner_reference",
-                "owner_scope_key",
-                "ownership_key",
                 "replaced_at",
-                "tenant_id",
                 "updated_at"
             ],
             "constants": [
@@ -902,20 +830,13 @@
             "kind": "class",
             "file": "src/Models/MediaImageVariation.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getFilename",
                 "getMimeType",
                 "getPath",
                 "getTable",
                 "getUrl",
-                "media",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "media"
             ],
             "properties": [
                 "attempts",
@@ -926,48 +847,13 @@
                 "id",
                 "label",
                 "media_id",
-                "owner_reference",
-                "owner_scope_key",
-                "ownership_key",
                 "quality",
                 "size",
                 "source_revision",
                 "status",
                 "storage_path",
-                "tenant_id",
                 "updated_at",
                 "width"
-            ],
-            "constants": [
-                "TABLE"
-            ]
-        },
-        "Nvl\\Media\\Models\\MediaOwnerGrant": {
-            "kind": "class",
-            "file": "src/Models/MediaOwnerGrant.php",
-            "methods": [
-                "delete",
-                "fresh",
-                "getConnectionName",
-                "getTable",
-                "media",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
-            ],
-            "properties": [
-                "created_at",
-                "enabled",
-                "id",
-                "media",
-                "media_id",
-                "owner_scope_key",
-                "revision",
-                "revoked_at",
-                "source_revision",
-                "updated_at"
             ],
             "constants": [
                 "TABLE"
@@ -977,16 +863,9 @@
             "kind": "class",
             "file": "src/Models/MediaTranslation.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
                 "media",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save",
                 "scopeForLocale"
             ],
             "properties": [
@@ -997,32 +876,12 @@
                 "id",
                 "locale",
                 "media_id",
-                "owner_reference",
-                "owner_scope_key",
-                "ownership_key",
-                "tenant_id",
                 "title",
                 "updated_at"
             ],
             "constants": [
                 "TABLE"
             ]
-        },
-        "Nvl\\Media\\Ownership\\MediaOwnerCatalog": {
-            "kind": "class",
-            "file": "src/Ownership/MediaOwnerCatalog.php",
-            "methods": [
-                "__construct",
-                "discard",
-                "grant",
-                "import",
-                "inspect",
-                "persist",
-                "revoke",
-                "stage"
-            ],
-            "properties": [],
-            "constants": []
         },
         "Nvl\\Media\\Services\\MediaAssetService": {
             "kind": "class",

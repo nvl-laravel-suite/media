@@ -20,21 +20,13 @@ use Nvl\Media\Console\Commands\RegenerateVariationsCommand;
 use Nvl\Media\Console\Commands\StorageHealthCommand;
 use Nvl\Media\Contracts\MediaAuthorization;
 use Nvl\Media\Contracts\MediaBatchAuthorization;
-use Nvl\Media\Contracts\MediaCatalogAccess;
-use Nvl\Media\Contracts\MediaCatalogImport;
 use Nvl\Media\Contracts\MediaContentScanner;
 use Nvl\Media\Contracts\MediaHostResolver;
 use Nvl\Media\Contracts\MediaSearchDriver;
 use Nvl\Media\Contracts\MultipartUploadGateway;
 use Nvl\Media\Models\Media;
-use Nvl\Media\Ownership\MediaAdoptionAdapter as OwnershipMediaAdoptionAdapter;
-use Nvl\Media\Ownership\MediaDeliveryGuard;
-use Nvl\Media\Ownership\MediaOwnerCatalog;
-use Nvl\Media\Ownership\MediaOwnershipParentResolver;
-use Nvl\Media\Ownership\MediaResourceRegistrar;
 use Nvl\Media\Policies\MediaPolicy;
 use Nvl\Media\Services\DefaultMediaAuthorization;
-use Nvl\Media\Services\DenyMediaCatalogAccess;
 use Nvl\Media\Services\ImageOptimizationService;
 use Nvl\Media\Services\MediaAccessService;
 use Nvl\Media\Services\MediaAssetService;
@@ -56,6 +48,7 @@ use Nvl\Media\Services\MediaMultipartLock;
 use Nvl\Media\Services\MediaMultipartSessionMapper;
 use Nvl\Media\Services\MediaMutationLock;
 use Nvl\Media\Services\MediaOwnedSourceLifecycle;
+use Nvl\Media\Services\MediaOwnerResolver;
 use Nvl\Media\Services\MediaOwnerSlotIdempotency;
 use Nvl\Media\Services\MediaPathResolver;
 use Nvl\Media\Services\MediaPrivilegedAccess;
@@ -76,20 +69,16 @@ use Nvl\Media\Services\SystemMediaHostResolver;
 use Nvl\Media\Services\UnsupportedMediaBatchAuthorization;
 use Nvl\Media\Services\UnsupportedMultipartUploadGateway;
 use Nvl\Media\Support\MediaConfiguration;
-use Nvl\Ownership\Services\OwnershipAdoptionRegistry;
 use Nvl\Support\Adoption\AdoptionRegistry;
 use Nvl\Support\Doctor\PackageDoctorContributor;
 use Nvl\Support\Globals\GlobalNames;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipIntegratedProvider;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Support\Providers\SupportServiceProvider;
 use Nvl\Support\Traits\MergesPackageConfiguration;
 use Nvl\Support\Traits\RegistersNamespacedResources;
 use Nvl\Translatable\Services\TranslationResourceRegistry;
 
 /** Registers Media configuration, migrations, contracts, and optional routes. */
-final class MediaServiceProvider extends ServiceProvider implements OwnershipIntegratedProvider
+final class MediaServiceProvider extends ServiceProvider
 {
     use MergesPackageConfiguration;
     use RegistersNamespacedResources;
@@ -101,17 +90,12 @@ final class MediaServiceProvider extends ServiceProvider implements OwnershipInt
         TranslationResourceRegistry $translationResources,
         Dispatcher $events,
         MediaTransactionRollbackRegistry $rollbackCallbacks,
-        OwnershipBoundary $tenantBoundary,
     ): void {
         $events->listen(
             TransactionRolledBack::class,
             $rollbackCallbacks->handle(...),
         );
-        $this->app->make(MediaResourceRegistrar::class)->register($this->app->make(OwnershipResourceRegistry::class));
         $this->app->make(AdoptionRegistry::class)->register('media', MediaAdoptionAdapter::class);
-        if ($this->app->bound(OwnershipAdoptionRegistry::class)) {
-            $this->app->make(OwnershipAdoptionRegistry::class)->register('media', OwnershipMediaAdoptionAdapter::class);
-        }
 
         $this->registerPolicies();
         $this->registerTranslations();
@@ -177,9 +161,6 @@ final class MediaServiceProvider extends ServiceProvider implements OwnershipInt
     protected function registerScopedServices(): void
     {
         $this->app->scoped(MediaAccessService::class);
-        $this->app->scoped(MediaOwnerCatalog::class);
-        $this->app->bindIf(MediaCatalogAccess::class, DenyMediaCatalogAccess::class);
-        $this->app->scoped(MediaDeliveryGuard::class);
         $this->app->scoped(MediaDiskGateway::class);
         $this->app->scoped(MediaDoctor::class);
         $this->app->scoped(MediaEnvironment::class);
@@ -195,7 +176,7 @@ final class MediaServiceProvider extends ServiceProvider implements OwnershipInt
         $this->app->scoped(MediaOwnedSourceLifecycle::class);
         $this->app->scoped(MediaOwnerSlotIdempotency::class);
         $this->app->scoped(MediaTemporaryFileRegistry::class);
-        $this->app->scoped(MediaOwnershipParentResolver::class);
+        $this->app->scoped(MediaOwnerResolver::class);
         $this->app->scoped(MediaPathResolver::class);
         $this->app->scoped(MediaUrlResolver::class);
         $this->app->scoped(MediaDeliveryPolicy::class);
@@ -232,7 +213,6 @@ final class MediaServiceProvider extends ServiceProvider implements OwnershipInt
         $this->app->bindIf(MediaAuthorization::class, DefaultMediaAuthorization::class);
         $this->app->bindIf(MediaBatchAuthorization::class, UnsupportedMediaBatchAuthorization::class);
 
-        $this->app->scopedIf(MediaCatalogImport::class, MediaOwnerCatalog::class);
         $this->app->bindIf(MediaHostResolver::class, SystemMediaHostResolver::class);
         $this->app->bindIf(
             MediaSearchDriver::class,

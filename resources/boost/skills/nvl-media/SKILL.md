@@ -71,7 +71,7 @@ The package registers no routes. Implement the configured `assets.public_route_n
 
 - `MediaUploader`, `MediaAttachments`, `MediaLibrary`: upload/replace, registered associations, metadata, verified relocation and deletion. Visibility changes require verified relocation; metadata cannot flip privacy.
 - `MediaReader`: authorized queries and owner slots; retain batch SQL visibility scopes.
-- `MediaMultipart`, `MediaVariations`, `MediaScan`, `MediaImport`, `MediaOwnerCatalog`: validated uploads, revision-aware processing, attested scans, imports and admitted ownership grants. Abort/discard cleanup stays available after policy changes.
+- `MediaMultipart`, `MediaVariations`, `MediaScan`, `MediaImport`: validated uploads, revision-aware processing, attested scans and imports. Abort/discard cleanup stays available after policy changes.
 
 Implement `HasNvlMedia`, register slots/conversions with `MediaRegistration`, and pass explicit actors. Bind host authorization contracts; `SystemActor::Background` needs an explicit grant. Keep byte/scanner identity nonlocalized; translate title/alt/caption through the package seam. Preserve canonical owner admission, scanner attestations, revision checks and transaction-aware cleanup.
 

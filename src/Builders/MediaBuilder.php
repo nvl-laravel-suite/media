@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Models\Media;
-use Nvl\Support\Ownership\Traits\ScopesOwnedBuilderWrites;
 
 /**
  * MediaBuilder centralizes reusable media query constraints.
@@ -17,8 +16,6 @@ use Nvl\Support\Ownership\Traits\ScopesOwnedBuilderWrites;
  */
 final class MediaBuilder extends Builder
 {
-    use ScopesOwnedBuilderWrites;
-
     /**
      * Treat a malformed identifier as absent; PostgreSQL rejects a non-UUID value compared with the key.
      *

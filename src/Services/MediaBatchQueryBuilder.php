@@ -16,18 +16,16 @@ use Nvl\Media\Relations\ExactMediaText;
 use Nvl\Media\Support\MediaBatchOwnerAdmission;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
- * SQL authorization and mandatory ownership applied before window bounds.
+ * SQL authorization and mandatory lifecycle predicates applied before window bounds.
  *
  * @internal
  */
 final readonly class MediaBatchQueryBuilder
 {
-    /** Retain the canonical package ownership boundary. */
-    public function __construct(private OwnershipBoundary $boundary, private MediaBatchOwnerAdmission $owners) {}
+    /** Retain the canonical host owner admission service. */
+    public function __construct(private MediaBatchOwnerAdmission $owners) {}
 
     /** Build the authorized active association set.
      * @param  array<string, array<array-key, array<array-key, int>>>  $ceilings
@@ -105,7 +103,7 @@ final readonly class MediaBatchQueryBuilder
         if ($query->getConnection() !== $owner->getConnection()
             || $query->getQuery()->from !== $owner->getTable()
             || $query->getQuery()->unions !== null) {
-            throw new OwnershipViolation('The Media host query must retain its canonical owner table and connection.');
+            throw new MediaBatchReadException('The Media host query must retain its canonical owner table and connection.');
         }
         $query = $this->owners->scope($query);
         $associations = $this->associations();
@@ -132,7 +130,7 @@ final readonly class MediaBatchQueryBuilder
             throw new MediaBatchReadException('Media batch reads require SQLite or PostgreSQL window support.');
         }
 
-        return $this->boundary->query($query, 'media.associations')->where($query->getModel()->qualifyColumn('is_active'), true);
+        return $query->where($query->getModel()->qualifyColumn('is_active'), true);
     }
 
     /** Build authorized available assets before association ranking or asset hydration.
@@ -148,12 +146,12 @@ final readonly class MediaBatchQueryBuilder
         return $query;
     }
 
-    /** Preserve available lifecycle, canonical ownership and soft deletion.
+    /** Preserve available lifecycle and soft deletion.
      * @param  Builder<Media>  $query
      * @return Builder<Media>
      */
     public function available(Builder $query): Builder
     {
-        return $this->boundary->query($query, 'media.assets')->available()->whereNull($query->getModel()->qualifyColumn('deleted_at'));
+        return $query->available()->whereNull($query->getModel()->qualifyColumn('deleted_at'));
     }
 }
