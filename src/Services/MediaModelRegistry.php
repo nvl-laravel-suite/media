@@ -11,6 +11,8 @@ use Nvl\Media\Builders\MediaBuilder;
 use Nvl\Media\Models\Media;
 use Nvl\Support\Models\ConfiguredModelResolver;
 use Nvl\Support\OwnerRegistry;
+use ReflectionMethod;
+use ReflectionNamedType;
 
 /**
  * Resolves the one configured Media extension through the shared native model identity.
@@ -48,9 +50,39 @@ final class MediaModelRegistry
         }
 
         $class = (new ConfiguredModelResolver)->resolve($configured, Media::class);
+        $this->assertBuilderCompatibility($class);
         $this->identities->registerReplacement('media.assets', Media::class, $class);
 
         return $this->definition = $class;
+    }
+
+    /**
+     * Ensure configured Media subclasses preserve the MediaBuilder query contract.
+     *
+     * @param  class-string<Media>  $class
+     */
+    private function assertBuilderCompatibility(string $class): void
+    {
+        foreach (['newEloquentBuilder', 'newQuery', 'newModelQuery'] as $methodName) {
+            $method = new ReflectionMethod($class, $methodName);
+            $baseDeclaringClass = (new ReflectionMethod(Media::class, $methodName))->getDeclaringClass()->getName();
+
+            if ($method->getDeclaringClass()->getName() === $baseDeclaringClass) {
+                continue;
+            }
+
+            $returnType = $method->getReturnType();
+            if (! $returnType instanceof ReflectionNamedType
+                || $returnType->allowsNull()
+                || ! is_a($returnType->getName(), MediaBuilder::class, true)) {
+                throw new InvalidArgumentException(sprintf(
+                    'Configured Media model [%s] must return %s from %s().',
+                    $class,
+                    MediaBuilder::class,
+                    $methodName,
+                ));
+            }
+        }
     }
 
     /**

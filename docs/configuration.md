@@ -1,6 +1,6 @@
 # Media configuration
 
-Package routes and the deprecated Tenancy bridge have been removed. Consumers configure their own HTTP adapters. Native ownership uses declared resources and explicit contexts.
+Package routes, the deprecated Tenancy bridge, and `nvl/ownership` integration have been removed. Consumers configure their own HTTP adapters.
 
 Publish the package configuration with:
 
@@ -10,22 +10,14 @@ php artisan vendor:publish --tag=nvl-media-config
 
 Keep environment reads in `config/nvl-media.php`, then use `php artisan config:cache` for production. Run `php artisan nvl:media:doctor --production --strict` against the cached configuration.
 
-The values below describe the major 7 runtime defaults in `config/nvl-media.php`. The provider publishes these full defaults to the host config file. `resources/config/nvl-media.php` is a separate common-settings template for configuration tooling. Application configuration is merged with runtime defaults. Review list/map overrides after upgrades, especially permission maps, metadata allowlists and delivery modes. Review [UPGRADING.md](../UPGRADING.md) before rollout. The `nvl-media-skills` publish tag installs agent guidance into `.agents/skills`; `nvl-media-translations` publishes language resources.
+The values below describe the major 8 runtime defaults in `config/nvl-media.php`. The provider publishes these full defaults to the host config file. `resources/config/nvl-media.php` is a separate common-settings template for configuration tooling. Application configuration is merged with runtime defaults. Review list/map overrides after upgrades, especially permission maps, metadata allowlists and delivery modes. Review [UPGRADING.md](../UPGRADING.md) before rollout. The `nvl-media-skills` publish tag installs agent guidance into `.agents/skills`; `nvl-media-translations` publishes language resources.
 
 ## Configured models
 
 `nvl-media.models.media` defaults to `Nvl\Media\Models\Media::class`.
 Set it to a concrete subclass before application boot. Media validates required
-casts, UUID keys, its custom builder and canonical persistence hooks. The shared
-Core model registry preserves existing native morph identities. Owned consumers
-override `ownershipDefinition()` with a native column or concrete primary pivot;
-ordinary applications retain the unscoped default.
-
-## Optional native ownership
-
-Unowned installations use the unscoped default and do not require `nvl/ownership`. A model-declared native column/pivot or adopted ownership storage requires a compatible `nvl/ownership:^7.0` runtime and explicit resource/context admission. Declared ownership fails closed if its runtime is absent. Media translations and variations inherit their canonical Media parent's ownership.
-
-New owned storage uses the admitted `owners/<scope-hash>` or `central` partition below the configured root. The retired Tenancy bridge's configuration and tenant worklist APIs are not supported. Existing tenant-named physical columns or paths are historical facts to preserve during controlled adoption, not automatic rename instructions.
+casts, UUID keys, its custom `MediaBuilder` query contract and canonical persistence hooks. The shared
+Core model registry preserves existing native morph identities.
 
 ## Consumer HTTP routes
 
@@ -40,8 +32,8 @@ See [HTTP integration](http-api.md).
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `false` | Explicitly opt into compatible role/permission methods when present |
-| `global_roles` | `[]` | Roles granting every media ability |
-| `global_permission` | `nvl.media.manage` | Permission granting every media ability |
+| `global_roles` | `[]` | Roles granting cross-owner media abilities (never `finalize_scan`) |
+| `global_permission` | `nvl.media.manage` | Permission granting cross-owner media abilities (never `finalize_scan`) |
 | `ability_permissions.list_all` | `nvl.media.view-any` | Cross-owner library listing |
 | `ability_permissions.view` | `nvl.media.view-any` | Cross-owner view |
 | `ability_permissions.download` | `nvl.media.download-any` | Cross-owner download |

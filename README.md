@@ -3,7 +3,7 @@
 Media provides complete services for uploads, associations, private delivery, image variations, multipart uploads, scanning and storage recovery. Requires PHP 8.4 and Laravel 13.
 
 ```bash
-composer require nvl/media:^7.0
+composer require nvl/media:^8.0
 php artisan vendor:publish --tag=nvl-media-config
 ```
 
@@ -25,9 +25,9 @@ use Nvl\Media\Services\MediaReader;
 $assets = app(MediaReader::class)->paginate($actor, ['per_page' => 25, 'page' => 1]);
 ```
 
-Bind the authorization contracts and register model slots with `HasNvlMedia::registerNvlMedia()` before writing media. `SystemActor::Background` requires an explicit policy grant. Optional Spatie Permission support does not bypass native ownership boundaries.
+Bind the authorization contracts and register model slots with `HasNvlMedia::registerNvlMedia()` before writing media. `SystemActor::Background` requires an explicit policy grant. Optional Spatie Permission support never grants `MediaAbility::FinalizeScan`.
 
-Configure Laravel filesystem disks, their allowlist and delivery policies, a scanner for untrusted files, and queue workers for image processing. Built-in S3 storage requires the optional SDK and adapter documented in [S3](docs/s3.md); model-declared ownership requires the compatible `nvl/ownership:^7.0` runtime. Unowned and local-only installations do not require either feature. Image drivers need their corresponding runtime extension/library. Services return native models and domain results; consumers shape public responses and protect private storage attributes.
+Configure Laravel filesystem disks, their allowlist and delivery policies, a scanner for untrusted files, and queue workers for image processing. Built-in S3 storage requires the optional SDK and adapter documented in [S3](docs/s3.md); local-only installations do not require it. Image drivers need their corresponding runtime extension/library. Services return native models and domain results; consumers shape public responses and protect private storage attributes.
 
 Production server-proxied uploads require a real scanner by default. `scanner.allow_unscanned_production` explicitly allows operation with the no-op scanner and appears as a warning in Media Doctor. `scanner.untrusted_uploads=false` disables server-proxied untrusted ingestion. Multipart objects require scanner attestation before becoming available.
 

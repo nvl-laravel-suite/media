@@ -29,3 +29,20 @@ test('explicit bridge requires namespaced grants rather than generic media permi
     $actor->withMediaPermissions(['nvl.media.manage']);
     expect(app(MediaAccessService::class)->allows($actor, MediaAbility::Delete, $privateMedia))->toBeTrue();
 });
+test('spatie privileged access never grants finalize_scan even with global role or permission', function (): void {
+    config([
+        'nvl-media.authorization.spatie_permission.enabled' => true,
+        'nvl-media.authorization.spatie_permission.global_roles' => ['super-admin'],
+        'nvl-media.authorization.spatie_permission.global_permission' => 'nvl.media.manage',
+        'nvl-media.authorization.spatie_permission.ability_permissions.finalize_scan' => 'nvl.media.finalize-scan',
+    ]);
+    $actor = TestPermissionMediaUser::query()->create([
+        'name' => 'Admin Uploader',
+        'email' => 'admin-scan@example.test',
+        'password' => 'test',
+    ])->withMediaRoles(['super-admin'])->withMediaPermissions(['nvl.media.manage', 'nvl.media.finalize-scan']);
+    $pendingMedia = new Media(['is_public' => false, 'uploaded_by' => (string) $actor->getKey(), 'uploaded_by_type' => $actor->getMorphClass()]);
+
+    expect(app(MediaPrivilegedAccess::class)->allows($actor, MediaAbility::FinalizeScan))->toBeFalse()
+        ->and(app(MediaAccessService::class)->allows($actor, MediaAbility::FinalizeScan, $pendingMedia))->toBeFalse();
+});

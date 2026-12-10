@@ -120,8 +120,10 @@ class MediaAssociation extends Model
      */
     public function scopeForModel(Builder $query, Model $model): void
     {
+        $key = $model->getKey();
+
         $query->where('associable_type', $model->getMorphClass())
-            ->where('associable_id', $model->getKey());
+            ->where('associable_id', is_int($key) || is_string($key) ? (string) $key : $key);
     }
 
     /**

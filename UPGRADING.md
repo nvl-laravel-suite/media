@@ -1,12 +1,18 @@
-# Upgrading to major 7
+# Upgrading to major 8
+
+Major 8 targets PHP 8.4 and Laravel 13, removes the retired `nvl/ownership` integration, and keeps the native service architecture introduced in major 7. Upgrade required NVL peers to compatible `^8.0` releases.
+
+`MediaPrivilegedAccess` (the optional Spatie Permission bridge) explicitly excludes `MediaAbility::FinalizeScan`: global roles, global permissions, and configured Spatie ability permissions never authorize scan finalization. Grant `MediaAbility::FinalizeScan` only to your scanner actor in `MediaAuthorization`.
+
+## Upgrading from major 6 / major 7 notes
 
 Enabled SVG scanning now rejects DOCTYPE declarations, processing instructions, XML Base overrides, CSS escapes/comments or external CSS resources, and embedded SVG data URLs. Re-export affected design-tool files without these features. XML declarations, local paint references and supported raster data URLs remain accepted. Scanning validates the original bytes and does not sanitize documents for same-origin inline delivery; retain attachment/nosniff/sandbox controls from [HTTP integration](docs/http-api.md).
 
 Major 7 targets PHP 8.4 and Laravel 13 and intentionally removes the previous DTO, Action, controller, route, facade and fluent-builder API. Consumers own their application adapters. Replace those calls with the complete [native services](docs/php-api.md); keep service authorization, validation, ownership and lifecycle guarantees.
 
-The deprecated Tenancy bridge and its configuration have been retired. Use declared native ownership resources and explicit admitted contexts. Unowned installations remain supported. Existing tenant-named physical columns or historical facts are not an automatic schema-renaming instruction.
+The deprecated Tenancy bridge and `nvl/ownership` integration have been removed. Existing tenant-named physical columns or historical facts are not an automatic schema-renaming instruction.
 
-Upgrade required NVL peers to compatible major 7 releases. Local-only, unowned hosts need no S3 SDK/adapter or ownership runtime. Before selecting built-in S3 storage, install `league/flysystem-aws-s3-v3:^3.0` and `aws/aws-sdk-php:^3.322.9`; before declaring ownership, install `nvl/ownership:^7.0`. Optional packages outside those supported ranges are rejected by Composer.
+Upgrade required NVL peers to compatible major 8 (`^8.0`) releases. Local-only hosts need no S3 SDK/adapter. Before selecting built-in S3 storage, install `league/flysystem-aws-s3-v3:^3.0` and `aws/aws-sdk-php:^3.322.9`. Optional packages outside supported ranges are rejected by Composer.
 
 Bind host authorization and batch SQL contracts explicitly. Background actors require policy grants. Register slots through `HasNvlMedia` and `MediaRegistration`. Return models through consumer-owned resources and keep private storage/scanner fields out of public responses.
 

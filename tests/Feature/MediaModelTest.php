@@ -1,12 +1,17 @@
 <?php
 
 declare(strict_types=1);
+use Illuminate\Config\Repository;
+use Illuminate\Database\Eloquent\Builder;
+use Nvl\Media\Builders\MediaBuilder;
 use Nvl\Media\Enums\MediaType;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Models\MediaImageVariation;
 use Nvl\Media\Models\MediaTranslation;
+use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Media\Tests\Stubs\TestMediaUser;
+use Nvl\Support\OwnerRegistry;
 
 function createMedia(array $overrides = []): Media
 {
@@ -218,5 +223,24 @@ describe('Usage Helpers', function () {
         $media->load('associations');
         $summary = $media->getUsagesSummary();
         expect($summary)->toHaveCount(1)->and($summary->first()['type'])->toBe(TestMediaUser::class)->and($summary->first()['id'])->toEqual($user->id)->and($summary->first()['collection'])->toBe('avatar');
+    });
+    it('normalizes integer model keys to strings in MediaAssociation::scopeForModel', function () {
+        $user = createUser();
+        $query = MediaAssociation::query()->forModel($user);
+        expect($query->getBindings())->toBe([$user->getMorphClass(), (string) $user->getKey()]);
+    });
+    it('rejects configured Media subclasses whose query override does not return MediaBuilder', function () {
+        $invalid = new class extends Media
+        {
+            public function newQuery(): Builder
+            {
+                return parent::newQuery();
+            }
+        };
+        $config = new Repository(['nvl-media' => ['models' => ['media' => $invalid::class]]]);
+        $registry = new MediaModelRegistry($config, app(OwnerRegistry::class));
+
+        expect(fn (): string => $registry->prepare())
+            ->toThrow(InvalidArgumentException::class, MediaBuilder::class);
     });
 });

@@ -60,7 +60,7 @@ use App\Models\Article;
 return ['owners' => ['articles' => Article::class]];
 ```
 
-Merge this into existing Core configuration; do not replace other declarations. Alternatively call `app(\Nvl\Support\OwnerRegistry::class)->register('articles', Article::class)` from the host provider before the registry freezes. This declares a capability, not a morph-map rewrite or access grant. For an owned resource, configure and adopt the concrete model through native Ownership before serving requests. Actual slot limits, accepted MIME types, private/public requirements and conversion definitions are product decisions; declare them through the typed `MediaSlot`/conversion API instead of trusting submitted slot settings. A private exclusive hero can use `$media->slot('hero')->privateExclusive()->onlyKeepLatest(1)->useDisk('private')` in the registration method above.
+Merge this into existing Core configuration; do not replace other declarations. Alternatively call `app(\Nvl\Support\OwnerRegistry::class)->register('articles', Article::class)` from the host provider before the registry freezes. This declares a capability, not a morph-map rewrite or access grant. Actual slot limits, accepted MIME types, private/public requirements and conversion definitions are product decisions; declare them through the typed `MediaSlot`/conversion API instead of trusting submitted slot settings. A private exclusive hero can use `$media->slot('hero')->privateExclusive()->onlyKeepLatest(1)->useDisk('private')` in the registration method above.
 
 ```php
 use Nvl\Media\MediaRegistration;
@@ -139,7 +139,7 @@ Route::get('/private-media/{media}', function (Request $request, string $media) 
 })->middleware('auth')->name('nvl.media.authenticated.show');
 ```
 
-For native owned storage, enter the verified host owner context before both issuance and reads. If the policy requires an Article, resolve its canonical identity, verify the association through native admitted slot reads, and pass it as `owner` to Download policy. Neither a submitted Article ID nor an arbitrary asset/owner pair is a grant.
+If the policy requires an Article, resolve its canonical identity, verify the association through native admitted slot reads, and pass it as `owner` to Download policy. Neither a submitted Article ID nor an arbitrary asset/owner pair is a grant.
 
 With a private asset, application delivery enabled on its disk and this route registered, build its authenticated URL through the service:
 

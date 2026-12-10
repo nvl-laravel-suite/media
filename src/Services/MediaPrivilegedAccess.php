@@ -21,6 +21,10 @@ final class MediaPrivilegedAccess
      */
     public function allows(Authenticatable $actor, MediaAbility $ability): bool
     {
+        if ($ability === MediaAbility::FinalizeScan) {
+            return false;
+        }
+
         if (config('nvl-media.authorization.spatie_permission.enabled', false) !== true) {
             return false;
         }

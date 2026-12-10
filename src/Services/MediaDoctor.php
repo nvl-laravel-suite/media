@@ -164,12 +164,6 @@ final readonly class MediaDoctor
     }
 
     /**
-     * Verify the opt-in ownership installation without requiring it in disabled deployments.
-     *
-     * @return list<array{key: string, severity: string, passed: bool, message: string}>
-     */
-
-    /**
      * Warn when automatic vendor loading overlaps a published migration copy.
      *
      * @return array{key: string, severity: string, passed: bool, message: string}
