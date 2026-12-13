@@ -5,6 +5,14 @@ All notable changes to `nvl/media` are documented here.
 
 ## [Unreleased]
 
+## [8.1.0] - 2026-12-13
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- add suite-wide PostgreSQL morph safety, batch APIs, caching, and orphan/retention lifecycle
+<!-- NVL GENERATED CHANGES END -->
+
 ## [8.0.1] - 2026-12-10
 
 <!-- NVL GENERATED CHANGES START -->
