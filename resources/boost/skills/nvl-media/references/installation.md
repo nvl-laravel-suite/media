@@ -71,6 +71,7 @@ These commands are registered by Composer-discovered package providers. Feature-
 - `php artisan nvl:media:migrate-disk --help`
 - `php artisan nvl:media:multipart:prune --help`
 - `php artisan nvl:media:owner-slots:prune --help`
+- `php artisan nvl:media:prune-orphans --help`
 - `php artisan nvl:media:regenerate --help`
 - `php artisan nvl:media:reconcile --help`
 

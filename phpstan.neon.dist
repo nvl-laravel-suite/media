@@ -12,6 +12,7 @@ parameters:
         - src
         - database/factories
         - database/seeders
+        - tests/Fixtures/DeletingMediaOwner.php
         - tests/Stubs/TestMediaModel.php
 
     level: max

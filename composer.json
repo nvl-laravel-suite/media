@@ -23,7 +23,7 @@
         "laravel/framework": "^13.0",
         "league/flysystem": "^3.25",
         "nesbot/carbon": "^2.72 || ^3.0",
-        "nvl/core": "^8.0",
+        "nvl/core": "^8.1",
         "nvl/translatable": "^8.0",
         "php": "^8.4",
         "spatie/image": "^3.0",

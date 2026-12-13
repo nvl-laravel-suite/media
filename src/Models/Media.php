@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -198,8 +199,10 @@ class Media extends Model implements TranslatableModel
 
     /**
      * Create a package-namespaced media factory.
+     *
+     * @return MediaFactory
      */
-    protected static function newFactory(): MediaFactory
+    protected static function newFactory(): Factory
     {
         return MediaFactory::new();
     }

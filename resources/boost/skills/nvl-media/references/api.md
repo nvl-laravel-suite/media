@@ -65,6 +65,7 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Media\Services\OwnerMediaReader`
 - `Nvl\Media\Slots\MediaPlacement`
 - `Nvl\Media\Slots\MediaSlot`
+- `Nvl\Media\Traits\DeletesMediaAssociationsOnOwnerDelete`
 - `Nvl\Media\Traits\InteractsWithNvlMedia`
 
 ## Nvl\Media\Contracts\HasNvlMedia
@@ -1479,6 +1480,12 @@ public string $sharingMode
 @var string
 public ?int $slotSizeLimit=null
 @var (int | null)
+```
+
+## Nvl\Media\Traits\DeletesMediaAssociationsOnOwnerDelete
+
+```text
+trait Nvl\Media\Traits\DeletesMediaAssociationsOnOwnerDelete
 ```
 
 ## Nvl\Media\Traits\InteractsWithNvlMedia

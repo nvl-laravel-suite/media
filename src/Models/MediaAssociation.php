@@ -6,6 +6,7 @@ namespace Nvl\Media\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,8 @@ use Nvl\Media\Database\Factories\MediaAssociationFactory;
 use Nvl\Media\Definitions\Tables\MediaTables;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Support\Config\PackageStorage;
+use Nvl\Support\Relations\StringBelongsTo;
+use Nvl\Support\Relations\StringMorphTo;
 
 /**
  * MediaAssociation: polymorphic pivot linking media to any associable model.
@@ -96,7 +99,29 @@ class MediaAssociation extends Model
      */
     public function associable(): MorphTo
     {
-        return $this->morphTo();
+        return StringMorphTo::forModel($this, 'associable_id', 'associable_type', 'associable');
+    }
+
+    /**
+     * Use StringBelongsTo for varchar associable_id lookups so whereHasMorph('associable', ...) works on PostgreSQL UUID owners.
+     *
+     * @template TRelatedModel of Model
+     * @template TDeclaringModel of Model
+     *
+     * @param  Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $child
+     * @param  string  $foreignKey
+     * @param  string  $ownerKey
+     * @param  string  $relation
+     * @return BelongsTo<TRelatedModel, TDeclaringModel>
+     */
+    protected function newBelongsTo(Builder $query, Model $child, $foreignKey, $ownerKey, $relation)
+    {
+        if ($foreignKey === 'associable_id') {
+            return new StringBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
+        }
+
+        return parent::newBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
     }
 
     /* ---------------------------------------------------------------
@@ -151,9 +176,11 @@ class MediaAssociation extends Model
     /**
      * Return the package's runtime fixture factory.
      *
+     * @return Factory<MediaAssociation>
+     *
      * @internal
      */
-    protected static function newFactory(): MediaAssociationFactory
+    protected static function newFactory(): Factory
     {
         return MediaAssociationFactory::new();
     }

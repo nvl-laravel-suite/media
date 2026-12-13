@@ -1151,6 +1151,13 @@
                 "SHARING_SHARED"
             ]
         },
+        "Nvl\\Media\\Traits\\DeletesMediaAssociationsOnOwnerDelete": {
+            "kind": "trait",
+            "file": "src/Traits/DeletesMediaAssociationsOnOwnerDelete.php",
+            "methods": [],
+            "properties": [],
+            "constants": []
+        },
         "Nvl\\Media\\Traits\\InteractsWithNvlMedia": {
             "kind": "trait",
             "file": "src/Traits/InteractsWithNvlMedia.php",

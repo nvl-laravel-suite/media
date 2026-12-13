@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Nvl\Media\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -48,6 +50,7 @@ use Nvl\Support\Config\PackageStorage;
 final class MediaMultipartUpload extends Model
 {
     use HasUuids;
+    use MassPrunable;
 
     public const string TABLE = MediaTables::MultipartUploads;
 
@@ -107,6 +110,37 @@ final class MediaMultipartUpload extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Prune terminal multipart upload records whose provider cleanup has already completed.
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        $configured = config('nvl-media.multipart.retention_days', 30);
+        $days = is_numeric($configured) ? max(1, (int) $configured) : 30;
+        $cutoff = now()->subDays($days);
+
+        return self::query()
+            ->where('updated_at', '<', $cutoff)
+            ->where(static function (Builder $query): void {
+                $query
+                    ->whereIn('status', [
+                        MediaMultipartStatus::Completed->value,
+                        MediaMultipartStatus::Aborted->value,
+                    ])
+                    ->orWhere(static function (Builder $failed): void {
+                        $failed
+                            ->where('status', MediaMultipartStatus::Failed->value)
+                            ->where(static function (Builder $code): void {
+                                $code
+                                    ->whereNull('failure_code')
+                                    ->orWhere('failure_code', '!=', 'provider_initiation_cleanup_pending');
+                            });
+                    });
+            });
     }
 
     /**

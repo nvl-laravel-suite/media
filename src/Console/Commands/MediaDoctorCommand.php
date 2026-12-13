@@ -15,7 +15,8 @@ final class MediaDoctorCommand extends Command
     protected $signature = 'nvl:media:doctor
         {--production : Enforce production deployment requirements; otherwise the environment is detected}
         {--strict : Treat warnings as failures}
-        {--format=text : Output format: text or json}';
+        {--format=text : Output format: text or json}
+        {--json : Output JSON (shorthand for --format=json)}';
 
     protected $description = 'Inspect Media schema, disks, routes, scanner, and authorization bindings';
 
@@ -25,7 +26,7 @@ final class MediaDoctorCommand extends Command
     public function handle(MediaDoctor $doctor): int
     {
         $checks = $doctor->inspect($this->option('production') ? true : null);
-        $format = $this->option('format');
+        $format = $this->option('json') ? 'json' : $this->option('format');
         if ($format === 'json') {
             $this->line((string) json_encode(['package' => 'nvl/media', 'healthy' => ! $this->hasFailures($checks), 'checks' => array_map(static fn (array $check): array => $check, $checks)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {

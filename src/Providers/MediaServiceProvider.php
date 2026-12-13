@@ -16,6 +16,7 @@ use Nvl\Media\Console\Commands\MediaDoctorCommand;
 use Nvl\Media\Console\Commands\MigrateDiskCommand;
 use Nvl\Media\Console\Commands\PruneExpiredMultipartUploadsCommand;
 use Nvl\Media\Console\Commands\PruneMediaOwnerSlotOperationsCommand;
+use Nvl\Media\Console\Commands\PruneOrphanMediaAssociationsCommand;
 use Nvl\Media\Console\Commands\RegenerateVariationsCommand;
 use Nvl\Media\Console\Commands\StorageHealthCommand;
 use Nvl\Media\Contracts\MediaAuthorization;
@@ -126,6 +127,7 @@ final class MediaServiceProvider extends ServiceProvider
                 MediaDoctorCommand::class,
                 PruneExpiredMultipartUploadsCommand::class,
                 PruneMediaOwnerSlotOperationsCommand::class,
+                PruneOrphanMediaAssociationsCommand::class,
                 RegenerateVariationsCommand::class,
                 StorageHealthCommand::class,
             ]);

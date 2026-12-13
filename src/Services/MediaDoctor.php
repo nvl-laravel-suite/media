@@ -23,6 +23,7 @@ use Nvl\Media\Enums\MediaImageDriver;
 use Nvl\Media\Exceptions\MediaUploadException;
 use Nvl\Media\MediaRegistration;
 use Nvl\Media\Models\Media;
+use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Models\MediaOwnerSlotOperation;
 use Nvl\Media\Slots\MediaSlot;
 use Nvl\Media\Support\MediaConfiguration;
@@ -30,6 +31,7 @@ use Nvl\Media\Support\MediaDiskResolver;
 use Nvl\Media\Support\MediaImageConfiguration;
 use Nvl\Media\Support\MediaQueueConfiguration;
 use Nvl\Support\Config\PackageOptions;
+use Nvl\Support\Owners\PolymorphicOrphanScanner;
 use Throwable;
 
 /**
@@ -71,7 +73,64 @@ final readonly class MediaDoctor
             ...$this->ownerSlotChecks(),
             ...$this->bindingChecks($production),
             ...$this->multipartChecks($production),
+            $this->orphanAssociationsCheck(),
         ];
+    }
+
+    /**
+     * Bounded read-only check for media associations whose polymorphic owners no longer exist.
+     *
+     * @return array{key: string, severity: string, passed: bool, message: string}
+     */
+    private function orphanAssociationsCheck(): array
+    {
+        try {
+            $association = new MediaAssociation;
+            if (! $association->getConnection()->getSchemaBuilder()->hasTable($association->getTable())) {
+                return [
+                    'key' => 'data.orphans',
+                    'severity' => 'warning',
+                    'passed' => true,
+                    'message' => 'Orphaned media association check skipped because the associations table is not installed.',
+                ];
+            }
+
+            $scan = PolymorphicOrphanScanner::countOrphans(
+                MediaAssociation::query(),
+                'associable_type',
+                'associable_id',
+                chunkSize: 500,
+                maxScan: 5_000,
+            );
+
+            if ($scan['orphans'] === 0) {
+                return [
+                    'key' => 'data.orphans',
+                    'severity' => 'warning',
+                    'passed' => true,
+                    'message' => sprintf('No orphaned media associations detected (scanned %d%s).', $scan['scanned'], $scan['truncated'] ? ', truncated at 5000' : ''),
+                ];
+            }
+
+            return [
+                'key' => 'data.orphans',
+                'severity' => 'warning',
+                'passed' => false,
+                'message' => sprintf(
+                    'Detected %d orphaned media association(s) (scanned %d%s). Run php artisan nvl:media:prune-orphans --dry-run to inspect.',
+                    $scan['orphans'],
+                    $scan['scanned'],
+                    $scan['truncated'] ? ', truncated at 5000' : '',
+                ),
+            ];
+        } catch (Throwable $exception) {
+            return [
+                'key' => 'data.orphans',
+                'severity' => 'warning',
+                'passed' => false,
+                'message' => 'Could not inspect orphaned media associations: '.$exception->getMessage(),
+            ];
+        }
     }
 
     /**

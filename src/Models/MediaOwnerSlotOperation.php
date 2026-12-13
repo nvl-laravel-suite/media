@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Nvl\Media\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
@@ -37,6 +39,7 @@ use Nvl\Support\Config\PackageStorage;
 final class MediaOwnerSlotOperation extends Model
 {
     use HasUuids;
+    use MassPrunable;
 
     /** @var list<string> */
     protected $fillable = [
@@ -55,6 +58,23 @@ final class MediaOwnerSlotOperation extends Model
         'completed_at',
         'failed_at',
     ];
+
+    /**
+     * Prune terminal owner-slot operations older than the configured retention window.
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        $days = MediaConfiguration::integer('nvl-media.owner_slots.idempotency.retention_days', 7, 1);
+
+        return self::query()
+            ->whereIn('status', [
+                MediaOwnerSlotOperationStatus::Completed->value,
+                MediaOwnerSlotOperationStatus::Failed->value,
+            ])
+            ->where('updated_at', '<', now()->subDays($days));
+    }
 
     public function getTable(): string
     {

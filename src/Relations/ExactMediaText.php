@@ -40,15 +40,16 @@ final readonly class ExactMediaText implements Expression
     {
         if ($this->valueComparison) {
             return match ($this->driver) {
-                'pgsql' => "{$this->left} COLLATE \"C\" = CAST(? AS TEXT) COLLATE \"C\" ".
-                    "AND OCTET_LENGTH({$this->left}) = OCTET_LENGTH(CAST(? AS TEXT))",
+                'pgsql' => "{$this->left} = CAST(? AS TEXT) ".
+                    "AND {$this->left} COLLATE \"C\" = CAST(? AS TEXT) COLLATE \"C\"",
                 default => "{$this->left} = ? COLLATE BINARY ".
                     "AND LENGTH(CAST({$this->left} AS BLOB)) = LENGTH(CAST(? AS BLOB))",
             };
         }
 
         return match ($this->driver) {
-            'pgsql' => "{$this->left} COLLATE \"C\" = {$this->right} COLLATE \"C\" ".
+            'pgsql' => "{$this->left} = {$this->right} ".
+                "AND {$this->left} COLLATE \"C\" = {$this->right} COLLATE \"C\" ".
                 "AND OCTET_LENGTH({$this->left}) = OCTET_LENGTH({$this->right})",
             default => "{$this->left} = {$this->right} COLLATE BINARY ".
                 "AND LENGTH(CAST({$this->left} AS BLOB)) = ".
