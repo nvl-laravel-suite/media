@@ -6,6 +6,7 @@ namespace Nvl\Media\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,8 +103,10 @@ class MediaTranslation extends Model
      * Return the package's runtime fixture factory.
      *
      * @internal
+     *
+     * @return MediaTranslationFactory
      */
-    protected static function newFactory(): MediaTranslationFactory
+    protected static function newFactory(): Factory
     {
         return MediaTranslationFactory::new();
     }

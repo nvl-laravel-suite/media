@@ -8,12 +8,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 use Nvl\Media\Enums\MediaOwnerSlotOperationStatus;
 use Nvl\Media\Enums\MediaOwnerSlotOperationType;
 use Nvl\Media\Support\MediaConfiguration;
 use Nvl\Support\Config\PackageStorage;
+use Nvl\Support\Relations\StringBelongsTo;
+use Nvl\Support\Relations\StringMorphTo;
 
 /**
  * Durable idempotency state for one Media owner-slot mutation.
@@ -93,7 +96,29 @@ final class MediaOwnerSlotOperation extends Model
      */
     public function owner(): MorphTo
     {
-        return $this->morphTo(__FUNCTION__, 'owner_type', 'owner_id');
+        return StringMorphTo::forModel($this, 'owner_id', 'owner_type', __FUNCTION__);
+    }
+
+    /**
+     * Use StringBelongsTo for varchar owner_id lookups so whereHasMorph('owner', ...) works on PostgreSQL UUID owners.
+     *
+     * @template TRelatedModel of Model
+     * @template TDeclaringModel of Model
+     *
+     * @param  Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $child
+     * @param  string  $foreignKey
+     * @param  string  $ownerKey
+     * @param  string  $relation
+     * @return BelongsTo<TRelatedModel, TDeclaringModel>
+     */
+    protected function newBelongsTo(Builder $query, Model $child, $foreignKey, $ownerKey, $relation)
+    {
+        if ($foreignKey === 'owner_id') {
+            return new StringBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
+        }
+
+        return parent::newBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
     }
 
     /**

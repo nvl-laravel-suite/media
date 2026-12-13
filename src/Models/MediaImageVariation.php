@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nvl\Media\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -187,8 +188,10 @@ class MediaImageVariation extends Model
      * Return the package's runtime fixture factory.
      *
      * @internal
+     *
+     * @return MediaImageVariationFactory
      */
-    protected static function newFactory(): MediaImageVariationFactory
+    protected static function newFactory(): Factory
     {
         return MediaImageVariationFactory::new();
     }

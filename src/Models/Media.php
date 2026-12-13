@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -31,6 +32,8 @@ use Nvl\Media\Services\MediaUrlResolver;
 use Nvl\Media\Support\MediaAssetUrl;
 use Nvl\Support\Config\PackageStorage;
 use Nvl\Support\Enums\SystemActor;
+use Nvl\Support\Relations\StringBelongsTo;
+use Nvl\Support\Relations\StringMorphTo;
 use Nvl\Translatable\Contracts\TranslatableModel;
 use Nvl\Translatable\Enums\TranslationMutationPolicy;
 use Nvl\Translatable\RelatedTranslationDefinition;
@@ -269,11 +272,29 @@ class Media extends Model implements TranslatableModel
      */
     public function uploader(): MorphTo
     {
-        return $this->morphTo(
-            name: 'uploader',
-            type: 'uploaded_by_type',
-            id: 'uploaded_by',
-        );
+        return StringMorphTo::forModel($this, 'uploaded_by', 'uploaded_by_type', 'uploader');
+    }
+
+    /**
+     * Use StringBelongsTo for varchar uploaded_by lookups so whereHasMorph('uploader', ...) works on PostgreSQL UUID actors.
+     *
+     * @template TRelatedModel of Model
+     * @template TDeclaringModel of Model
+     *
+     * @param  Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $child
+     * @param  string  $foreignKey
+     * @param  string  $ownerKey
+     * @param  string  $relation
+     * @return BelongsTo<TRelatedModel, TDeclaringModel>
+     */
+    protected function newBelongsTo(Builder $query, Model $child, $foreignKey, $ownerKey, $relation)
+    {
+        if ($foreignKey === 'uploaded_by') {
+            return new StringBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
+        }
+
+        return parent::newBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
     }
 
     /* ---------------------------------------------------------------
